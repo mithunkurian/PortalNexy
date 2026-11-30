@@ -54,6 +54,75 @@ window.AtlasLive = (() => {
     const minutes=Math.ceil(delay/60000), hours=Math.floor(minutes/60);
     return `Configured start in ${hours?`${hours}h `:''}${minutes%60}m · session eligibility checked at runtime`;
   }
+  function plainStatus() {
+    const fresh=freshness(),daily=data.daily||{},auto=data.automatic_start||{},health=data.position_health;
+    const next=Date.parse(daily.next_scan_at),planned=Number.isFinite(next)&&next>Date.now();
+    const nextText=planned?`Next planned scan: ${stamp(daily.next_scan_at)} Stockholm, only if connection and safety checks pass.`:
+      data.schedule?.enabled!==true?'New scans are not scheduled.':daily.job_status==='running'?'The current scan must finish before another can start.':
+      'No later scan time is confirmed. New scans stop before 1 PM New York; open positions still need monitoring.';
+    const failure=daily.failure;
+    const reasons={quote_freshness:'The last scan stopped because a current, trustworthy stock price was unavailable.',
+      quote_coverage:'The last scan stopped because price data was incomplete.',quote_subscription:'The last scan could not verify access to the required price data.',
+      quote_capacity:'The last scan could not obtain all required price streams.'};
+    const failed=daily.job_status==='failed'||daily.job_status==='interrupted';
+    const lastFailure=failed?(reasons[failure?.check]||
+      (failure?.kind==='timeout'?'The last scan stopped because required broker data did not arrive in time.':
+      'The last scan stopped at a system or safety check; the saved evidence does not identify a more precise cause.')):'';
+    if(!fresh.relay)return {title:'Live status unavailable',why:'The dashboard is not receiving current updates. Displayed scan results are historical.',
+      next:'Current trading and connection status cannot be confirmed.',action:'Check the VM and its dashboard connection; do not treat this screen as a live status.'};
+    if(!fresh.source&&daily.job_status==='running'&&!(health?.active_intents>0))return {
+      title:'Scan started — awaiting a current update',why:'A scan is recorded as running, but its latest broker status has not arrived yet. No final outcome is available.',
+      next:'Wait for the recorded outcome. The scan will not be replayed.',action:'No new-start prompt is needed. If this status persists, check Gateway and the VM connection.'};
+    if(!fresh.source)return {title:health?.active_intents>0?'An open position or order needs attention':'Trading paused — broker data unavailable',
+      why:health?.active_intents>0?'ATLAS has an unresolved position or order, but cannot verify its current health because broker data is unavailable.':
+        'ATLAS cannot verify fresh broker data, so new trades are blocked.'+(lastFailure?' '+lastFailure:''),
+      next:health?.active_intents>0?'Restore the connection and confirm position health. New scans wait until the existing commitment is resolved.':nextText,
+      action:'Check that Gateway is running and connected to Paper Trading.'+
+        (auto.day_blocked===true&&auto.user_override!==true?' After login, explicitly ask to resume today.':' If it is already connected, the API connection needs attention.')};
+    if(auto.day_blocked===true&&auto.user_override!==true)return {title:'No new trades today — login deadline missed',
+      why:'The 4 PM Stockholm readiness check failed or was missed.',next:'Late login alone will not restart today’s flow.',
+      action:'After logging into Paper Trading, explicitly ask to resume today.'};
+    if(auto.manual_stop===true)return {title:'Trading paused — Stop or safety halt active',why:'An explicit stop or safety lock is preventing new trades.',
+      next:'Automatic starts cannot clear this lock.',action:'Check the private VM control result before requesting a guarded resume.'};
+    if(data.risk_stopped===true&&auto.enabled!==true)return {title:'Trading paused — entries are disabled',
+      why:'The broker connection is available, but new entries are not enabled.',next:'A fresh guarded resume is required before another scan can start.',
+      action:'Check the private VM entry controls; this portal cannot enable trading.'};
+    if(health?.active_intents>0){
+      const reviewAge=age(health.last_review?.observed_at),confirmed=reviewAge>=0&&reviewAge<=60&&['hold','exit'].includes(health.state);
+      return {title:!confirmed?'Position health needs attention':health.state==='exit'?'An exit was triggered — confirming closure':'Watching your open trade',why:healthText(),
+        next:'New scans wait until the owned position and pending orders are resolved.',
+        action:confirmed?'No new-start prompt is needed. Keep Gateway connected.':'Check the VM position review and Gateway connection; a missing review is not a Hold decision.'};
+    }
+    const nyHour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+    if(data.schedule?.enabled===true&&nyHour>=13&&daily.job_status!=='running')return {
+      title:'No more new scans today',why:'The 1 PM New York entry cutoff has passed.',
+      next:'Keep monitoring any open positions. Readiness checks resume on the next trading day.',action:'No new-start prompt is needed. Keep Gateway connected for monitoring.'};
+    if(failed)return {title:'Last scan failed — no completed trade decision',why:lastFailure,
+      next:nextText,action:data.execution_enabled===true||auto.enabled===true?'No prompt is needed for a new eligible slot; the failed scan will not be replayed.':'Entries are paused. A fresh guarded resume is required.'};
+    if(daily.job_status==='running')return {title:'Checking stocks now',why:'The scan is still running; no final outcome is available yet.',
+      next:'ATLAS will finish its data, analysis and safety checks before any entry.',action:'No action needed.'};
+    if(daily.job_status==='complete'&&daily.stages?.find(s=>s.id==='screening')?.count===0)return {
+      title:'Scan finished — no eligible stocks',why:'No stocks passed this scan’s required screening checks. This scan completed successfully.',
+      next:nextText,action:'No action needed. The next eligible scan runs automatically when enabled.'};
+    return {title:daily.job_status==='complete'?'Scan finished — see the recorded outcome':'Waiting for the next scan',
+      why:daily.job_status==='complete'?(daily.decision_summary||'The scan finished. Its recorded outcome is available under View details, then Decisions.'):
+        data.execution_enabled===true?'Gateway data is current; ATLAS is waiting for its scheduled scan.':automaticText(),
+      next:nextText,action:data.execution_enabled===true||auto.enabled===true?'Keep Gateway connected to Paper Trading; no start prompt is needed.':'Check the private VM schedule and entry controls.'};
+  }
+  function plainStatusCard() {
+    const status=plainStatus();
+    const fresh=freshness(),health=data.position_health,reviewAge=age(health?.last_review?.observed_at);
+    const attention=!fresh.relay||!fresh.source||data.automatic_start?.day_blocked===true&&data.automatic_start?.user_override!==true||data.automatic_start?.manual_stop===true||
+      health?.active_intents>0&&!(reviewAge>=0&&reviewAge<=60&&['hold','exit'].includes(health.state));
+    const label=!fresh.relay?'LIVE UPDATES UNAVAILABLE':!fresh.source&&data.daily?.job_status==='running'&&!(health?.active_intents>0)?'WAITING FOR AN UPDATE':!fresh.source?'CONNECTION NEEDS ATTENTION':attention?'TRADING PAUSED':'PAPER TRADING';
+    return `<section class="panel atlas-plain-status ${attention?'needs-attention':'connected'}" aria-labelledby="atlas-plain-status-title"><p class="atlas-status-badge">${esc(label)}</p><h2 id="atlas-plain-status-title" aria-live="polite">${esc(status.title)}</h2><p class="atlas-status-why">${esc(status.why)}</p><div class="atlas-next-step"><p class="eyebrow">WHAT HAPPENS NEXT</p><p>${esc(status.next)}</p></div><p class="atlas-user-action"><strong>Your action:</strong> ${esc(status.action)}</p></section>`;
+  }
+  function glanceCounts() {
+    const counts=data.daily_counts,day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    if(!counts||counts.market_day!==day||!['trades','scans_completed','scans_stopped'].every(key=>Number.isInteger(counts[key])&&counts[key]>=0))
+      return '<p class="atlas-glance-note">Today’s recorded totals have not arrived yet.</p>';
+    return `<div class="atlas-glance-counts" aria-label="Recorded results for today">${[['Trades today',counts.trades],['Scans completed',counts.scans_completed],['Scans stopped',counts.scans_stopped]].map(([label,value])=>`<div><span>${esc(label)}</span><strong>${value}</strong></div>`).join('')}</div><p class="atlas-glance-note">${freshness().relay?'Recorded paper-trading results.':'Last recorded results; live updates are unavailable.'} Mechanical test trades are excluded.</p>`;
+  }
   function automaticText() {
     const auto=data?.automatic_start;
     if(!freshness().relay)return 'Automatic start status is unconfirmed; current VM checks are required.';
@@ -139,6 +208,7 @@ window.AtlasLive = (() => {
     if(renderedRevision===revision&&renderedFreshness===freshKey){const countdown=document.getElementById('atlas-start-countdown');if(countdown)countdown.textContent=remaining();return;}
     const currentMap=target.querySelector('.atlas-map-scroll'),pan=currentMap?.scrollLeft||0,mapHadFocus=document.activeElement===currentMap;
     const currentGuide=target.querySelector('.atlas-guide-stations'),guideOpen=!!currentGuide?.open,guideHadFocus=document.activeElement===currentGuide?.querySelector('summary');
+    const currentDetails=target.querySelector('.atlas-more-details'),detailsOpen=!!currentDetails?.open,detailsHadFocus=document.activeElement===currentDetails?.querySelector('summary');
     const focused=document.activeElement?.closest('[data-detail]')?.dataset.detail;
     renderedRevision=revision;renderedFreshness=freshKey;
     const history=data.history||{},perf=history.performance||{},money=fresh.source?data.money||{}:{};
@@ -147,7 +217,7 @@ window.AtlasLive = (() => {
     const connection=!fresh.relay?'Current status cannot be confirmed. Last recorded activity is shown.':!fresh.source?'Current financial values unknown. Fresh broker data is required.':data.execution_enabled?'Independent paper entries are enabled.':'Paper entries are paused.';
     const metric=(name,value,note)=>`<article class="panel atlas-metric"><span>${esc(name)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></article>`;
     const detailButton=(id,label,note)=>`<button type="button" class="atlas-detail-button" data-detail="${id}"><span>${esc(label)}</span><small>${esc(note)}</small><b aria-hidden="true">↗</b></button>`;
-    target.innerHTML=`<section class="panel atlas-connection"><div><p class="eyebrow">TODAY / PAPER TRADING</p><h2 aria-live="polite">${esc(headline)}</h2><p>${esc(connection)}</p><p class="atlas-time">Last broker update: ${esc(stamp(data.source_at))} · Stockholm time</p></div><span class="pill">Read-only</span></section>
+    target.innerHTML=`${plainStatusCard()}${glanceCounts()}<p class="atlas-glance-note">NASDAQ · Paper only${data.limits?.capital_limit!=null?' · Configured capital '+esc(usd(data.limits.capital_limit)):''}</p><details class="atlas-more-details"><summary>View details</summary><div class="atlas-more-content"><section class="panel atlas-connection"><div><p class="eyebrow">CONNECTION & LAST RECORDED RUN</p><h2>${esc(headline)}</h2><p>${esc(connection)}</p><p class="atlas-time">Last broker update: ${esc(stamp(data.source_at))} · Stockholm time</p></div><span class="pill">Read-only</span></section>
       <div class="atlas-metrics">${metric('Allocated capital',usd(money.strategy_capital_usd),'Verified current allocation')}${metric('Owned daily P&L',usd(money.owned_day_pnl_usd),'Market day · New York')}${metric('Open exposure',usd(money.owned_exposure_usd),'ATLAS-owned positions')}${metric('Open risk',usd(money.owned_open_risk_usd),'Independent current policy')}</div>
       <section class="panel atlas-daily" aria-labelledby="atlas-daily-title"><div class="atlas-daily-heading"><div><p class="eyebrow">DAILY ACTIVITY</p><h2 id="atlas-daily-title">Today's progress</h2><p>${esc(data.daily?.summary||'Waiting for detailed stage evidence')}</p></div><span class="atlas-resolved">${resolved} of ${timeline.length} stages resolved</span></div>
       <p class="atlas-time">Attempt start: ${esc(stamp(data.daily?.scheduled_at))} Stockholm · ${esc(stamp(data.daily?.scheduled_at,'America/New_York'))} New York</p>
@@ -155,7 +225,9 @@ window.AtlasLive = (() => {
       ${metroMap(timeline)}
       <div class="atlas-stage-legend" aria-label="Stage status legend">${['completed','running','upcoming','skipped','blocked','unknown'].map(s=>`<span class="${s}"><i aria-hidden="true"></i>${statusName(s)}</span>`).join('')}</div><p class="atlas-time">Select a stage for its recorded times, results and next requirement. A no-trade decision can complete the day without placing an order.</p></section>
       <section class="panel atlas-performance-summary"><div><p class="eyebrow">STRATEGY PERFORMANCE</p><h2>${esc(perf.closed_trades??'Unknown')} closed strategy trades</h2><p>Net ${esc(perf.verified===true&&perf.closed_trades>0?usd(perf.net_profit_usd):'not yet available')} · Commissioning checks are reported separately.</p></div><button type="button" class="atlas-secondary-button" data-detail="performance">Performance details</button></section>
-      <section class="panel atlas-detail-section" aria-labelledby="atlas-details-title"><p class="eyebrow">EXPLORE THE RECORD</p><h2 id="atlas-details-title">Details when you need them</h2><div class="atlas-detail-grid">${detailButton('positions','Positions','Owned quantities and trade intentions')}${detailButton('history','Trade history',`${history.total_fills??'Unknown'} recorded owned fills`)}${detailButton('activity','Activity','Daily jobs and operational events')}${detailButton('decisions','Decisions','Why today did or did not trade')}${detailButton('settings','Settings','Read-only limits, schedule and connection')}</div></section>`;
+      <section class="panel atlas-detail-section" aria-labelledby="atlas-details-title"><p class="eyebrow">EXPLORE THE RECORD</p><h2 id="atlas-details-title">Details when you need them</h2><div class="atlas-detail-grid">${detailButton('positions','Positions','Owned quantities and trade intentions')}${detailButton('history','Trade history',`${history.total_fills??'Unknown'} recorded owned fills`)}${detailButton('activity','Activity','Daily jobs and operational events')}${detailButton('decisions','Decisions','Why today did or did not trade')}${detailButton('settings','Settings','Read-only limits, schedule and connection')}</div></section></div></details>`;
+    const nextDetails=target.querySelector('.atlas-more-details');
+    if(nextDetails){nextDetails.open=detailsOpen;if(detailsHadFocus)nextDetails.querySelector('summary').focus({preventScroll:true});}
     const nextMap=target.querySelector('.atlas-map-scroll');
     if(nextMap){nextMap.scrollLeft=pan;if(mapHadFocus)nextMap.focus({preventScroll:true});}
     const nextGuide=target.querySelector('.atlas-guide-stations');

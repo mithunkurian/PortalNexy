@@ -196,5 +196,13 @@ readiness routine, manual/day locks and separate reminder state. Its fields are
 read-only telemetry; the portal never starts or rearms trading. Email delivery
 requires the separately configured private transport. A failed/missed cutoff
 cannot be cleared by late login or by refreshing this page.
+The default Status first view shows one plain-language current status, next step
+and user action, followed by three complete daily counts. Trade counts represent
+recorded filled strategy entry intentions, deduplicating partial/corrected fills
+and excluding mechanics. Counts follow the New York market day and do not depend
+on the truncated history list. Live financial figures and the original map,
+routine, decisions, activity, positions and performance remain under View details.
+The disclosure/focus state survives ordinary refreshes and clears on logout.
+Run `node tests/status_first.cjs` for status/freshness/lock/counter classification.
 Deploy rule changes explicitly with `firebase.cmd deploy --only firestore:rules
 --project portalnexy`; hosting-only releases do not update access rules.
