@@ -32,4 +32,7 @@ data=fixture();data.daily_counts.market_day='2026-11-19';assert.match(inspect(da
 data=fixture();data.daily_counts.trades=-1;assert.match(inspect(data).counts,/not arrived/);
 instant=Date.parse('2026-11-20T18:00:00Z');data=fixture();data.daily.next_scan_at=null;
 assert.match(inspect(data).status.title,/No more new scans today/);
+instant=Date.parse('2026-11-20T17:47:00Z');data=fixture();data.daily.next_scan_at=null;data.daily.job_status='failed';data.daily.failure={check:'quote_freshness'};
+assert.match(inspect(data).status.next,/No further scans are scheduled today/);
+assert.match(inspect(data).status.why,/stock price was unavailable/);
 console.log('Status first: fresh/stale outage, open commitment, unknown failure, explicit locks, Hold/Exit, cutoff and honest counters passed.');

@@ -57,8 +57,11 @@ window.AtlasLive = (() => {
   function plainStatus() {
     const fresh=freshness(),daily=data.daily||{},auto=data.automatic_start||{},health=data.position_health;
     const next=Date.parse(daily.next_scan_at),planned=Number.isFinite(next)&&next>Date.now();
+    const nyClock=new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).split(':').map(Number);
+    const lastSlotPassed=nyClock[0]>12||nyClock[0]===12&&nyClock[1]>=45;
     const nextText=planned?`Next planned scan: ${stamp(daily.next_scan_at)} Stockholm, only if connection and safety checks pass.`:
       data.schedule?.enabled!==true?'New scans are not scheduled.':daily.job_status==='running'?'The current scan must finish before another can start.':
+      data.schedule?.rescan_minutes===15&&daily.next_scan_at===null&&lastSlotPassed?'No further scans are scheduled today. The next trading day begins with readiness checks; position monitoring continues.':
       'No later scan time is confirmed. New scans stop before 1 PM New York; open positions still need monitoring.';
     const failure=daily.failure;
     const reasons={quote_freshness:'The last scan stopped because a current, trustworthy stock price was unavailable.',
@@ -95,10 +98,11 @@ window.AtlasLive = (() => {
     }
     const nyHour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
     if(data.schedule?.enabled===true&&nyHour>=13&&daily.job_status!=='running')return {
-      title:'No more new scans today',why:'The 1 PM New York entry cutoff has passed.',
+      title:'No more new scans today',why:'The 1 PM New York entry cutoff has passed.'+(lastFailure?' '+lastFailure:''),
       next:'Keep monitoring any open positions. Readiness checks resume on the next trading day.',action:'No new-start prompt is needed. Keep Gateway connected for monitoring.'};
     if(failed)return {title:'Last scan failed — no completed trade decision',why:lastFailure,
-      next:nextText,action:data.execution_enabled===true||auto.enabled===true?'No prompt is needed for a new eligible slot; the failed scan will not be replayed.':'Entries are paused. A fresh guarded resume is required.'};
+      next:nextText,action:lastSlotPassed&&!planned&&daily.next_scan_at===null?'Keep Gateway connected for monitoring; no further entry scans are scheduled today.':
+        data.execution_enabled===true||auto.enabled===true?'No prompt is needed for a new eligible slot; the failed scan will not be replayed.':'Entries are paused. A fresh guarded resume is required.'};
     if(daily.job_status==='running')return {title:'Checking stocks now',why:'The scan is still running; no final outcome is available yet.',
       next:'ATLAS will finish its data, analysis and safety checks before any entry.',action:'No action needed.'};
     if(daily.job_status==='complete'&&daily.stages?.find(s=>s.id==='screening')?.count===0)return {
@@ -113,8 +117,10 @@ window.AtlasLive = (() => {
     const status=plainStatus();
     const fresh=freshness(),health=data.position_health,reviewAge=age(health?.last_review?.observed_at);
     const attention=!fresh.relay||!fresh.source||data.automatic_start?.day_blocked===true&&data.automatic_start?.user_override!==true||data.automatic_start?.manual_stop===true||
-      health?.active_intents>0&&!(reviewAge>=0&&reviewAge<=60&&['hold','exit'].includes(health.state));
-    const label=!fresh.relay?'LIVE UPDATES UNAVAILABLE':!fresh.source&&data.daily?.job_status==='running'&&!(health?.active_intents>0)?'WAITING FOR AN UPDATE':!fresh.source?'CONNECTION NEEDS ATTENTION':attention?'TRADING PAUSED':'PAPER TRADING';
+      health?.active_intents>0&&!(reviewAge>=0&&reviewAge<=60&&['hold','exit'].includes(health.state))||['failed','interrupted'].includes(data.daily?.job_status);
+    const label=!fresh.relay?'LIVE UPDATES UNAVAILABLE':!fresh.source&&data.daily?.job_status==='running'&&!(health?.active_intents>0)?'WAITING FOR AN UPDATE':!fresh.source?'CONNECTION NEEDS ATTENTION':
+      data.automatic_start?.manual_stop===true||data.automatic_start?.day_blocked===true&&data.automatic_start?.user_override!==true?'TRADING PAUSED':
+      ['failed','interrupted'].includes(data.daily?.job_status)?'LAST SCAN STOPPED':attention?'REVIEW NEEDED':'PAPER TRADING';
     return `<section class="panel atlas-plain-status ${attention?'needs-attention':'connected'}" aria-labelledby="atlas-plain-status-title"><p class="atlas-status-badge">${esc(label)}</p><h2 id="atlas-plain-status-title" aria-live="polite">${esc(status.title)}</h2><p class="atlas-status-why">${esc(status.why)}</p><div class="atlas-next-step"><p class="eyebrow">WHAT HAPPENS NEXT</p><p>${esc(status.next)}</p></div><p class="atlas-user-action"><strong>Your action:</strong> ${esc(status.action)}</p></section>`;
   }
   function glanceCounts() {
