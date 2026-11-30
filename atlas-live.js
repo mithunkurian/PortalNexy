@@ -40,7 +40,7 @@ window.AtlasLive = (() => {
       if(!freshness().relay||!freshness().source)return 'Broker data status is unconfirmed; fresh readiness is required before another scan.';
       if(daily.job_status==='running')return 'A scan is in progress; owned commitments take priority over another scan.';
       if(data.position_health?.active_intents>0)return 'Owned commitments are being supervised; new scans wait until flat.';
-      if(!freshness().source||data.risk_stopped===true||data.execution_enabled!==true)return 'Entries paused: another scan requires fresh independent readiness and a guarded resume.';
+      if(data.risk_stopped===true||data.execution_enabled!==true)return automaticText();
       const next=Date.parse(daily.next_scan_at);
       if(!Number.isFinite(next))return 'The intraday scan window has ended; position supervision continues.';
       const minutes=Math.max(0,Math.ceil((next-Date.now())/60000));
@@ -53,6 +53,21 @@ window.AtlasLive = (() => {
     if(delay<=0) return 'The configured window has arrived; execution requires fresh readiness.';
     const minutes=Math.ceil(delay/60000), hours=Math.floor(minutes/60);
     return `Configured start in ${hours?`${hours}h `:''}${minutes%60}m · session eligibility checked at runtime`;
+  }
+  function automaticText() {
+    const auto=data?.automatic_start;
+    if(!freshness().relay)return 'Automatic start status is unconfirmed; current VM checks are required.';
+    if(auto?.enabled!==true)return 'Entries paused: another scan requires fresh independent readiness and a guarded resume.';
+    if(auto.day_blocked===true&&auto.user_override!==true)return 'No new trades today: the 4 PM Stockholm check failed or was missed. Ask to resume explicitly after login.';
+    if(auto.manual_stop===true)return 'Manual Stop or a safety halt is active. Automatic starts cannot clear it.';
+    if(auto.deadline_ready===true||auto.user_override===true)return 'Daily readiness passed. The next eligible slot still requires fresh broker, session and risk checks.';
+    if(auto.first_ready===true)return '9 AM New York check passed. The VM also rechecks at 4 PM Stockholm; the trading schedule follows New York time.';
+    return 'Waiting for the daily readiness checks: 9 AM New York, then 4 PM Stockholm. Login alone cannot clear a missed cutoff.';
+  }
+  function automaticSummary() {
+    const auto=data?.automatic_start;
+    const reminder={none:'No reminder needed or recorded',queued:'Waiting for delivery',sending:'Delivery in progress or unconfirmed',sent:'Sent',unconfirmed:'Delivery unconfirmed; no automatic resend',not_needed:'Login is ready; reminder no longer needed'}[auto?.reminder_state]||'Not reported';
+    return `<section class="panel"><h2>Automatic daily start</h2><p data-automatic-status>${esc(automaticText())}</p><p>Trading days: check Gateway at <strong>9 AM New York</strong>; queue a login reminder if it is unavailable. Recheck at <strong>4 PM Stockholm</strong>. If ready, the usual flow starts at <strong>10:15 AM New York</strong> with all independent checks.</p><p>If the second check fails, trading stays blocked for that day until you explicitly ask to resume. Position monitoring continues. ${auto?.enabled===true?'Automatic mode is configured on the VM.':'Automatic mode is not confirmed as enabled.'}</p><p>Email reminder: ${esc(reminder)}. Delivery needs a configured private email connection.</p></section>`;
   }
   function healthText() {
     const health=data?.position_health;
@@ -84,7 +99,7 @@ window.AtlasLive = (() => {
           <article class="health"><h4>Green: Already have a trade?</h4><p class="atlas-guide-arrows">↓ Down · → right · ↑ up · ← left · ↑ back</p><p>Check it every minute. Keep it? Go around and return to Health review. Close it? Follow blue to the right, to Reconciliation.</p></article>
         </div>
         <p class="atlas-guide-time"><strong>After 1 PM New York:</strong> stop looking for new trades, but keep watching any open trade.</p>
-        <p class="atlas-guide-status"><strong>Blocked</strong> means stop here and wait. <strong>Unconfirmed</strong> means we do not know yet; it never means safe to keep a trade. Fresh data alone does not restart paused entries.</p>
+        <p class="atlas-guide-status"><strong>Blocked</strong> means stop here and wait. <strong>Unconfirmed</strong> means we do not know yet; it never means safe to keep a trade. ${data?.automatic_start?.enabled===true?'Automatic mode checks a new eligible slot from the beginning; it cannot clear your Stop, a daily halt or a missed login cutoff.':'Fresh data alone does not restart paused entries.'}</p>
         <details class="atlas-guide-stations"><summary>What do the station names mean?</summary><dl><dt>Scheduled</dt><dd>Wait for the planned time.</dd><dt>Readiness</dt><dd>Are the connection, market and safety checks ready?</dd><dt>Screening</dt><dd>Look for a possible trade.</dd><dt>News &amp; AI</dt><dd>Read the news and study the idea.</dd><dt>Risk checks</dt><dd>Is the trade safe enough under our limits?</dd><dt>Entry / position</dt><dd>Open a paper trade.</dd><dt>Health review</dt><dd>Should we keep watching it or close it?</dd><dt>Reconciliation</dt><dd>Check that orders and shares match; confirm a close and count the money.</dd><dt>Attempt resolved</dt><dd>This attempt is finished. It does not mean position monitoring has stopped.</dd></dl></details>
       </section>
       <p class="atlas-map-pan">Swipe or scroll across the map to follow the route. Select any station for details.</p>
@@ -136,6 +151,7 @@ window.AtlasLive = (() => {
       <div class="atlas-metrics">${metric('Allocated capital',usd(money.strategy_capital_usd),'Verified current allocation')}${metric('Owned daily P&L',usd(money.owned_day_pnl_usd),'Market day · New York')}${metric('Open exposure',usd(money.owned_exposure_usd),'ATLAS-owned positions')}${metric('Open risk',usd(money.owned_open_risk_usd),'Independent current policy')}</div>
       <section class="panel atlas-daily" aria-labelledby="atlas-daily-title"><div class="atlas-daily-heading"><div><p class="eyebrow">DAILY ACTIVITY</p><h2 id="atlas-daily-title">Today's progress</h2><p>${esc(data.daily?.summary||'Waiting for detailed stage evidence')}</p></div><span class="atlas-resolved">${resolved} of ${timeline.length} stages resolved</span></div>
       <p class="atlas-time">Attempt start: ${esc(stamp(data.daily?.scheduled_at))} Stockholm · ${esc(stamp(data.daily?.scheduled_at,'America/New_York'))} New York</p>
+      ${automaticSummary()}
       ${metroMap(timeline)}
       <div class="atlas-stage-legend" aria-label="Stage status legend">${['completed','running','upcoming','skipped','blocked','unknown'].map(s=>`<span class="${s}"><i aria-hidden="true"></i>${statusName(s)}</span>`).join('')}</div><p class="atlas-time">Select a stage for its recorded times, results and next requirement. A no-trade decision can complete the day without placing an order.</p></section>
       <section class="panel atlas-performance-summary"><div><p class="eyebrow">STRATEGY PERFORMANCE</p><h2>${esc(perf.closed_trades??'Unknown')} closed strategy trades</h2><p>Net ${esc(perf.verified===true&&perf.closed_trades>0?usd(perf.net_profit_usd):'not yet available')} · Commissioning checks are reported separately.</p></div><button type="button" class="atlas-secondary-button" data-detail="performance">Performance details</button></section>

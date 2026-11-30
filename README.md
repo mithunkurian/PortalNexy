@@ -191,5 +191,10 @@ the deployed hosting URL with synthetic auth/data. Set
 browser test. Real eight-stage VM publication was verified separately.
 The existing owner tab could not be refreshed by its desktop helper; no new
 owner-window acceptance is claimed for the enhanced layout.
+The automatic-start card explains the VM's 9 AM New York / 4 PM Stockholm
+readiness routine, manual/day locks and separate reminder state. Its fields are
+read-only telemetry; the portal never starts or rearms trading. Email delivery
+requires the separately configured private transport. A failed/missed cutoff
+cannot be cleared by late login or by refreshing this page.
 Deploy rule changes explicitly with `firebase.cmd deploy --only firestore:rules
 --project portalnexy`; hosting-only releases do not update access rules.
