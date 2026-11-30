@@ -73,20 +73,28 @@ window.AtlasLive = (() => {
       'The last scan stopped at a system or safety check; the saved evidence does not identify a more precise cause.')):'';
     if(!fresh.relay)return {title:'Live status unavailable',why:'The dashboard is not receiving current updates. Displayed scan results are historical.',
       next:'Current trading and connection status cannot be confirmed.',action:'Check the VM and its dashboard connection; do not treat this screen as a live status.'};
+    if(data.phase==='authentication_required')return {title:'Paper login required',
+      why:'The VM explicitly reports that paper authentication is required.',next:'Fresh data and safety checks must pass after authentication.',
+      action:'Log into Gateway Paper Trading and complete any 2FA or notices.'};
+    if(!fresh.source&&health?.active_intents>0)return {title:'An open position or order needs attention',
+      why:'ATLAS cannot verify current position health because a complete broker-data check is unavailable. This does not confirm that Gateway is logged out.',
+      next:'Confirm the position and its protection on the VM. New scans wait until the existing commitment is resolved.',
+      action:'Check the VM data feed and position review. Login is needed only if Gateway itself requests it.'};
+    if(auto.day_blocked===true&&auto.user_override!==true)return {title:'No new trades today — readiness deadline missed',
+      why:'The 4 PM Stockholm readiness check failed or was missed. This lock is separate from the current login state.',next:'A later connection alone will not restart today’s flow.',
+      action:'Once the paper connection is ready, explicitly ask to resume today.'};
+    if(auto.manual_stop===true)return {title:'Trading paused — Stop or safety halt active',why:'An explicit stop or safety lock is preventing new trades.',
+      next:'Automatic starts cannot clear this lock.',action:'Check the private VM control result before requesting a guarded resume.'};
+    if(data.schedule?.enabled===true&&nyClock[0]>=13&&daily.job_status!=='running'&&!(health?.active_intents>0))return {
+      title:'No more new scans today',why:'The 1 PM New York entry cutoff has passed.'+(lastFailure?' '+lastFailure:''),
+      next:'Readiness checks resume on the next trading day. Position monitoring remains separate.',
+      action:'No login action is requested. Keep Gateway connected for monitoring.'};
     if(!fresh.source&&daily.job_status==='running'&&!(health?.active_intents>0))return {
       title:'Scan started — awaiting a current update',why:'A scan is recorded as running, but its latest broker status has not arrived yet. No final outcome is available.',
       next:'Wait for the recorded outcome. The scan will not be replayed.',action:'No new-start prompt is needed. If this status persists, check Gateway and the VM connection.'};
-    if(!fresh.source)return {title:health?.active_intents>0?'An open position or order needs attention':'Trading paused — broker data unavailable',
-      why:health?.active_intents>0?'ATLAS has an unresolved position or order, but cannot verify its current health because broker data is unavailable.':
-        'ATLAS cannot verify fresh broker data, so new trades are blocked.'+(lastFailure?' '+lastFailure:''),
-      next:health?.active_intents>0?'Restore the connection and confirm position health. New scans wait until the existing commitment is resolved.':nextText,
-      action:'Check that Gateway is running and connected to Paper Trading.'+
-        (auto.day_blocked===true&&auto.user_override!==true?' After login, explicitly ask to resume today.':' If it is already connected, the API connection needs attention.')};
-    if(auto.day_blocked===true&&auto.user_override!==true)return {title:'No new trades today — login deadline missed',
-      why:'The 4 PM Stockholm readiness check failed or was missed.',next:'Late login alone will not restart today’s flow.',
-      action:'After logging into Paper Trading, explicitly ask to resume today.'};
-    if(auto.manual_stop===true)return {title:'Trading paused — Stop or safety halt active',why:'An explicit stop or safety lock is preventing new trades.',
-      next:'Automatic starts cannot clear this lock.',action:'Check the private VM control result before requesting a guarded resume.'};
+    if(!fresh.source)return {title:'Waiting for a fresh data check',
+      why:'The latest complete broker-data check is out of date. This does not mean Gateway is logged out.'+(lastFailure?' '+lastFailure:''),
+      next:nextText,action:'No login request is confirmed. Keep Gateway connected; check the VM data feed if this persists.'};
     if(data.risk_stopped===true&&auto.enabled!==true)return {title:'Trading paused — entries are disabled',
       why:'The broker connection is available, but new entries are not enabled.',next:'A fresh guarded resume is required before another scan can start.',
       action:'Check the private VM entry controls; this portal cannot enable trading.'};
@@ -96,10 +104,6 @@ window.AtlasLive = (() => {
         next:'New scans wait until the owned position and pending orders are resolved.',
         action:confirmed?'No new-start prompt is needed. Keep Gateway connected.':'Check the VM position review and Gateway connection; a missing review is not a Hold decision.'};
     }
-    const nyHour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
-    if(data.schedule?.enabled===true&&nyHour>=13&&daily.job_status!=='running')return {
-      title:'No more new scans today',why:'The 1 PM New York entry cutoff has passed.'+(lastFailure?' '+lastFailure:''),
-      next:'Keep monitoring any open positions. Readiness checks resume on the next trading day.',action:'No new-start prompt is needed. Keep Gateway connected for monitoring.'};
     if(failed)return {title:'Last scan failed — no completed trade decision',why:lastFailure,
       next:nextText,action:lastSlotPassed&&!planned&&daily.next_scan_at===null?'Keep Gateway connected for monitoring; no further entry scans are scheduled today.':
         data.execution_enabled===true||auto.enabled===true?'No prompt is needed for a new eligible slot; the failed scan will not be replayed.':'Entries are paused. A fresh guarded resume is required.'};
@@ -118,7 +122,7 @@ window.AtlasLive = (() => {
     const fresh=freshness(),health=data.position_health,reviewAge=age(health?.last_review?.observed_at);
     const attention=!fresh.relay||!fresh.source||data.automatic_start?.day_blocked===true&&data.automatic_start?.user_override!==true||data.automatic_start?.manual_stop===true||
       health?.active_intents>0&&!(reviewAge>=0&&reviewAge<=60&&['hold','exit'].includes(health.state))||['failed','interrupted'].includes(data.daily?.job_status);
-    const label=!fresh.relay?'LIVE UPDATES UNAVAILABLE':!fresh.source&&data.daily?.job_status==='running'&&!(health?.active_intents>0)?'WAITING FOR AN UPDATE':!fresh.source?'CONNECTION NEEDS ATTENTION':
+    const label=!fresh.relay?'LIVE UPDATES UNAVAILABLE':data.phase==='authentication_required'?'LOGIN REQUIRED':!fresh.source&&data.daily?.job_status==='running'&&!(health?.active_intents>0)?'WAITING FOR AN UPDATE':!fresh.source?'DATA CHECK PENDING':
       data.automatic_start?.manual_stop===true||data.automatic_start?.day_blocked===true&&data.automatic_start?.user_override!==true?'TRADING PAUSED':
       ['failed','interrupted'].includes(data.daily?.job_status)?'LAST SCAN STOPPED':attention?'REVIEW NEEDED':'PAPER TRADING';
     return `<section class="panel atlas-plain-status ${attention?'needs-attention':'connected'}" aria-labelledby="atlas-plain-status-title"><p class="atlas-status-badge">${esc(label)}</p><h2 id="atlas-plain-status-title" aria-live="polite">${esc(status.title)}</h2><p class="atlas-status-why">${esc(status.why)}</p><div class="atlas-next-step"><p class="eyebrow">WHAT HAPPENS NEXT</p><p>${esc(status.next)}</p></div><p class="atlas-user-action"><strong>Your action:</strong> ${esc(status.action)}</p></section>`;

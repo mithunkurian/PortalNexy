@@ -204,5 +204,10 @@ on the truncated history list. Live financial figures and the original map,
 routine, decisions, activity, positions and performance remain under View details.
 The disclosure/focus state survives ordinary refreshes and clears on logout.
 Run `node tests/status_first.cjs` for status/freshness/lock/counter classification.
+`source_valid` describes a complete, fresh financial/data observation; it does
+not establish whether Gateway is logged out. An aging observation requests a
+fresh data check, not another login. Only the explicit VM
+`authentication_required` phase produces a paper-login request. Entry freshness
+gates and stale-value hiding are unchanged; open commitments remain prominent.
 Deploy rule changes explicitly with `firebase.cmd deploy --only firestore:rules
 --project portalnexy`; hosting-only releases do not update access rules.
