@@ -19,7 +19,7 @@ async function main(){
   await context.route('**/firebasejs/**',r=>r.fulfill({contentType:'text/javascript',body:mock}));
   await context.addInitScript(()=>{window.__user={uid:'synthetic-owner',email:'mithunkurian@gmail.com',emailVerified:true,displayName:'Founder',getIdTokenResult:async()=>({token:'synthetic-token',signInProvider:'google.com'})};});
   let count=0,stale=false,hostile=false,scenario='scheduled',recurring=false,healthState='no_open_positions',automaticMode='',failureCheck='',runtimePhase='idle';
-  await context.route(endpoint,r=>{count++;assert.equal(r.request().method(),'GET');const stamp=fixed;const data={schema:1,scope:'NASDAQ_US',currency:'USD',paper_only:true,published_at:stamp,source_at:stale?'2020-01-01T00:00:00Z':stamp,source_valid:true,execution_enabled:true,mode:'paper',phase:runtimePhase,session_open:true,money:{strategy_capital_usd:'20000',owned_day_pnl_usd:'-1.25',owned_exposure_usd:'100',owned_open_risk_usd:'5'},limits:{capital_limit:'20000',daily_loss_limit:'200',reinvest_profits:false,configured_limits:{risk_per_trade:'50',max_positions:3,max_position_value:'2000'}},schedule:{enabled:true,run_time:'10:15',timezone:'America/New_York'},history:{intents:[{symbol:hostile?'<img src=x onerror=alert(1)>':'AAPL',origin:'commissioning',state:'closed',owned_shares:0,entry_usd:'100',stop_usd:'99',target_usd:'102'}],fills:[],total_fills:0,performance:{closed_trades:0,verified:true,net_profit_usd:null}},jobs:[],controls:[]};data.daily=dailyFixture(scenario);data.daily_counts={market_day:'2026-11-20',trades:0,scans_started:7,scans_completed:4,scans_stopped:3};if(failureCheck)data.daily.failure={stage:'analysis',kind:'independent_rejection',boundary:'actor_quotes',check:failureCheck,api_codes:[],recorded_at:fixed};if(recurring){data.schedule.rescan_minutes=15;data.schedule.rescan_until='13:00';data.risk_stopped=false;data.daily.next_scan_at='2026-11-20T08:15:00Z';data.position_health={state:healthState,active_intents:healthState==='no_open_positions'?0:1,last_review:{observed_at:fixed}};}if(automaticMode)data.automatic_start={enabled:true,manual_stop:automaticMode==='manual',day_blocked:automaticMode==='blocked',deadline_ready:automaticMode==='ready',first_ready:automaticMode==='initial',user_override:false};if(hostile)data.daily.decision_summary='<img src=x onerror=alert(1)>';return r.fulfill({contentType:'application/json',body:JSON.stringify({fields:{payload:{stringValue:JSON.stringify(data)}}})});});
+  await context.route(endpoint,r=>{count++;assert.equal(r.request().method(),'GET');const stamp=fixed;const data={schema:1,scope:'NASDAQ_US',currency:'USD',paper_only:true,published_at:stamp,source_at:stale?'2020-01-01T00:00:00Z':stamp,source_valid:true,execution_enabled:true,mode:'paper',phase:runtimePhase,session_open:true,money:{strategy_capital_usd:'20000',owned_day_pnl_usd:'-1.25',owned_exposure_usd:'100',owned_open_risk_usd:'5'},limits:{capital_limit:'20000',daily_loss_limit:'200',reinvest_profits:false,configured_limits:{risk_per_trade:'50',max_positions:3,max_position_value:'2000'}},schedule:{enabled:true,run_time:'10:15',timezone:'America/New_York'},history:{intents:[{symbol:hostile?'<img src=x onerror=alert(1)>':'AAPL',origin:'commissioning',state:'closed',owned_shares:0,entry_usd:'100',stop_usd:'99',target_usd:'102'}],fills:[],total_fills:0,performance:{closed_trades:0,verified:true,net_profit_usd:null}},jobs:[],controls:[]};data.scan_reports=[{day:'2026-11-20',slot:'12:45',status:'failed',started_at:fixed,finished_at:fixed,note:'Only recorded facts are shown.',rows:[{time:fixed,symbol:'AAPL',parameter:'Quote source age (seconds)',expected:'-2 to 15 seconds',observed:'22',status:'fail'},{time:fixed,symbol:'AAPL',parameter:'Broker quote timestamp',expected:'Recorded source time',observed:fixed,status:'recorded'}]},{day:'2026-11-20',slot:'10:15',status:'failed',started_at:fixed,finished_at:fixed,note:'Missing historical values are not reconstructed.',rows:[{time:null,symbol:null,parameter:'Quote feed type',expected:'Original check values not saved',observed:hostile?'<img src=x onerror=alert(1)>':'Not recorded for this historical scan',status:'not_recorded'}]}];data.daily=dailyFixture(scenario);data.daily_counts={market_day:'2026-11-20',trades:0,scans_started:7,scans_completed:4,scans_stopped:3};if(failureCheck)data.daily.failure={stage:'analysis',kind:'independent_rejection',boundary:'actor_quotes',check:failureCheck,api_codes:[],recorded_at:fixed};if(recurring){data.schedule.rescan_minutes=15;data.schedule.rescan_until='13:00';data.risk_stopped=false;data.daily.next_scan_at='2026-11-20T08:15:00Z';data.position_health={state:healthState,active_intents:healthState==='no_open_positions'?0:1,last_review:{observed_at:fixed}};}if(automaticMode)data.automatic_start={enabled:true,manual_stop:automaticMode==='manual',day_blocked:automaticMode==='blocked',deadline_ready:automaticMode==='ready',first_ready:automaticMode==='initial',user_override:false};if(hostile)data.daily.decision_summary='<img src=x onerror=alert(1)>';return r.fulfill({contentType:'application/json',body:JSON.stringify({fields:{payload:{stringValue:JSON.stringify(data)}}})});});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   async function refresh(){
     await page.evaluate(()=>window.__authListener(window.__user));
@@ -56,6 +56,22 @@ async function main(){
   assert.match(await page.locator('#atlas-dialog-body').innerText(),/Not recorded/);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('[data-detail="stage:scheduled"]').evaluate(e=>e===document.activeElement),true);
+  await page.locator('[data-detail="scan-report"]').click();
+  await page.getByRole('dialog',{name:'Scan parameter report',exact:true}).waitFor();
+  assert.match(await page.locator('#atlas-dialog-body').innerText(),/Quote source age/);
+  assert.match(await page.locator('#atlas-dialog-body').innerText(),/9:00:00 AM/);
+  await page.locator('#atlas-report-slot').focus();
+  await page.locator('#atlas-report-slot').selectOption('10:15');
+  await page.waitForTimeout(5500);
+  assert.equal(await page.locator('#atlas-report-slot').inputValue(),'10:15');
+  assert.equal(await page.locator('#atlas-report-slot').evaluate(e=>e===document.activeElement),true);
+  assert.match(await page.locator('#atlas-dialog-body').innerText(),/Not recorded for this historical scan/);
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.screenshot({path:path.resolve(__dirname,'../.firebase/ui-qa/scan-parameter-report-phone.png'),fullPage:true});
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('[data-detail="scan-report"]').evaluate(e=>e===document.activeElement),true);
+  await page.setViewportSize({width:1440,height:1000});
   await page.locator('[data-detail="positions"]').click();
   await page.getByRole('dialog',{name:'Positions & trade intentions',exact:true}).waitFor();
   await page.screenshot({path:path.resolve(__dirname,'../.firebase/ui-qa/atlas-live-position-dialog.png'),fullPage:true});
@@ -173,6 +189,11 @@ async function main(){
   assert.doesNotMatch(await page.locator('.atlas-metrics').innerText(),/\$20,000|\$100\.00|\$5\.00/);
   assert.match(await page.locator('[data-position-health]').innerText(),/health unconfirmed/);
   hostile=true;
+  await page.locator('[data-detail="scan-report"]').click();
+  await page.locator('#atlas-report-slot').selectOption('10:15');
+  await page.getByText('<img src=x onerror=alert(1)>',{exact:true}).waitFor({timeout:10000});
+  assert.equal(await page.locator('#atlas-dialog-body img').count(),0);
+  await page.keyboard.press('Escape');
   await page.locator('[data-detail="positions"]').click();
   await page.getByText('<img src=x onerror=alert(1)>',{exact:true}).waitFor({timeout:10000});
   assert.equal(await page.locator('#atlas-live-dialog img').count(),0);

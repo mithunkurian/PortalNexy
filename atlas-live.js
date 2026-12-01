@@ -8,15 +8,15 @@ window.AtlasLive = (() => {
   const usd = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(Number(v)) : 'Unknown';
   const age = stamp => { const n = Date.parse(stamp); return Number.isFinite(n) ? (Date.now()-n)/1000 : Infinity; };
   const table = (headers, rows) => `<div class="atlas-table-wrap"><table class="atlas-live-table"><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(row=>`<tr>${row.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">No recorded entries.</td></tr>`}</tbody></table></div>`;
-  let modal = null, returnFocus = null, revision = 0, renderedRevision = -1, renderedFreshness = null;
+  let modal = null, returnFocus = null, revision = 0, renderedRevision = -1, renderedFreshness = null, reportSlot=null;
   const names = {scheduled:'Scheduled',readiness:'Readiness checks',screening:'Market screening',analysis:'News & AI analysis',risk:'Risk checks',orders:'Orders & active trades',reconciliation:'Reconciliation',completed:'Completed'};
   const statuses = new Set(['upcoming','running','completed','skipped','blocked','unknown']);
   const ordinal = n => `${n}${n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th')}`;
-  function stamp(value, zone='Europe/Stockholm') {
+  function stamp(value, zone='Europe/Stockholm', seconds=false) {
     const date = new Date(value || ''); if(!Number.isFinite(date.getTime())) return 'Not recorded';
-    const parts = new Intl.DateTimeFormat('en-GB',{timeZone:zone,day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).formatToParts(date);
+    const parts = new Intl.DateTimeFormat('en-GB',{timeZone:zone,day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',second:seconds?'2-digit':undefined,hour12:true}).formatToParts(date);
     const part = type => parts.find(p=>p.type===type)?.value || '';
-    return `${ordinal(Number(part('day')))} ${part('month')}. ${part('year')} · ${part('hour')}:${part('minute')} ${part('dayPeriod').toUpperCase()}`;
+    return `${ordinal(Number(part('day')))} ${part('month')}. ${part('year')} · ${part('hour')}:${part('minute')}${seconds?':'+part('second'):''} ${part('dayPeriod').toUpperCase()}`;
   }
   const statusName = status => ({upcoming:'Upcoming',running:'Running',completed:'Completed',skipped:'Skipped',blocked:'Blocked',unknown:'Unknown'}[status] || 'Unknown');
   function stages() {
@@ -235,7 +235,7 @@ window.AtlasLive = (() => {
       ${metroMap(timeline)}
       <div class="atlas-stage-legend" aria-label="Stage status legend">${['completed','running','upcoming','skipped','blocked','unknown'].map(s=>`<span class="${s}"><i aria-hidden="true"></i>${statusName(s)}</span>`).join('')}</div><p class="atlas-time">Select a stage for its recorded times, results and next requirement. A no-trade decision can complete the day without placing an order.</p></section>
       <section class="panel atlas-performance-summary"><div><p class="eyebrow">STRATEGY PERFORMANCE</p><h2>${esc(perf.closed_trades??'Unknown')} closed strategy trades</h2><p>Net ${esc(perf.verified===true&&perf.closed_trades>0?usd(perf.net_profit_usd):'not yet available')} · Commissioning checks are reported separately.</p></div><button type="button" class="atlas-secondary-button" data-detail="performance">Performance details</button></section>
-      <section class="panel atlas-detail-section" aria-labelledby="atlas-details-title"><p class="eyebrow">EXPLORE THE RECORD</p><h2 id="atlas-details-title">Details when you need them</h2><div class="atlas-detail-grid">${detailButton('positions','Positions','Owned quantities and trade intentions')}${detailButton('history','Trade history',`${history.total_fills??'Unknown'} recorded owned fills`)}${detailButton('activity','Activity','Daily jobs and operational events')}${detailButton('decisions','Decisions','Why today did or did not trade')}${detailButton('settings','Settings','Read-only limits, schedule and connection')}</div></section></div></details>`;
+      <section class="panel atlas-detail-section" aria-labelledby="atlas-details-title"><p class="eyebrow">EXPLORE THE RECORD</p><h2 id="atlas-details-title">Details when you need them</h2><div class="atlas-detail-grid">${detailButton('scan-report','Scan report','Parameters, checked times and pass/fail results')}${detailButton('positions','Positions','Owned quantities and trade intentions')}${detailButton('history','Trade history',`${history.total_fills??'Unknown'} recorded owned fills`)}${detailButton('activity','Activity','Daily jobs and operational events')}${detailButton('decisions','Decisions','Why today did or did not trade')}${detailButton('settings','Settings','Read-only limits, schedule and connection')}</div></section></div></details>`;
     const nextDetails=target.querySelector('.atlas-more-details');
     if(nextDetails){nextDetails.open=detailsOpen;if(detailsHadFocus)nextDetails.querySelector('summary').focus({preventScroll:true});}
     const nextMap=target.querySelector('.atlas-map-scroll');
@@ -245,8 +245,16 @@ window.AtlasLive = (() => {
     if(focused&&!modal) target.querySelector(`[data-detail="${focused}"]`)?.focus({preventScroll:true});
     if(modal)renderModal();
   }
+  function scanReportContent() {
+    const reports=Array.isArray(data.scan_reports)?data.scan_reports:[];
+    if(!reports.length)return '<p>No recorded scan report is available for this market day yet.</p>';
+    const report=reports.find(r=>r.slot===reportSlot)||reports[0];reportSlot=report.slot;
+    const labels={pass:'Pass',fail:'Fail',configured:'Configured',recorded:'Recorded',skipped:'Skipped',not_recorded:'Not recorded'};
+    return `<label class="atlas-report-picker" for="atlas-report-slot">Scan · New York time<select id="atlas-report-slot">${reports.map(r=>`<option value="${esc(r.slot)}" ${r.slot===report.slot?'selected':''}>${esc(r.slot)} · ${esc(r.status)}</option>`).join('')}</select></label><p class="atlas-time">Started: ${esc(stamp(report.started_at,'Europe/Stockholm',true))} · Finished: ${esc(stamp(report.finished_at,'Europe/Stockholm',true))} · Stockholm time</p><p>${esc(report.note)}</p>${table(['Checked · Stockholm','Stock','Parameter','Expected / limit','Observed result','Status'],(report.rows||[]).map(r=>[r.time?stamp(r.time,'Europe/Stockholm',true):'Not recorded',r.symbol||'Scan',r.parameter,r.expected,r.parameter==='Broker quote timestamp'?stamp(r.observed,'Europe/Stockholm',true):r.observed,labels[r.status]||'Not recorded']))}<p class="atlas-time">Configured limits are not risk approval. A scan report never authorizes an order.</p>`;
+  }
   function detailContent(key) {
     const history=data.history||{},limits=data.limits||{},configured=limits.configured_limits||{},perf=history.performance||{};
+    if(key==='scan-report')return {title:'Scan parameter report',body:scanReportContent()};
     if(key==='loop:scan'||key==='loop:flat')return {title:'How the scan loop repeats',body:`<p>${esc(remaining())}</p><p>When intraday scans are enabled, fresh opportunities start every 15 minutes from 10:15 through 12:45 New York, while flat and independently ready. No new scan starts at 1 PM.</p><p>No eligible entry returns to the next planned slot. An owned commitment transfers priority to position supervision. Missed or failed slots never replay; source recovery does not automatically resume entries.</p>`};
     if(key==='loop:health'||key==='loop:hold')return {title:'Minute-level position supervision',body:`<p>${esc(healthText())}</p><p>Native broker protection, daily-loss limits and exit deadlines determine Hold or owned exit/recovery. A Hold needs fresh verified evidence; unavailable data or an overdue review is Unconfirmed.</p><p>Hold returns to another review within a minute while sources are healthy. An exit trigger leads to reconciliation; it does not prove the position is closed. Monitoring continues after 1 PM. Once flat and reconciled, a later scan still needs its own open window and fresh readiness.</p>`};
     if(key.startsWith('stage:')) {
@@ -265,8 +273,10 @@ window.AtlasLive = (() => {
   }
   function renderModal() {
     if(!modal||!data)return;const content=detailContent(modal);if(!content)return;
+    const pickerFocused=document.activeElement?.id==='atlas-report-slot';
     document.getElementById('atlas-dialog-title').textContent=content.title;
     document.getElementById('atlas-dialog-body').innerHTML=content.body;
+    if(pickerFocused)document.getElementById('atlas-report-slot')?.focus({preventScroll:true});
   }
   function openDetail(key) {
     if(!data||!detailContent(key))return;const dialog=document.getElementById('atlas-live-dialog');if(!dialog)return;
@@ -278,6 +288,7 @@ window.AtlasLive = (() => {
     dialog.addEventListener('close',()=>{modal=null;dialog.querySelector('#atlas-dialog-body').textContent='';if(active&&returnFocus)document.querySelector(`#atlas-live-content [data-detail="${returnFocus}"]`)?.focus({preventScroll:true});});
   }
   document.addEventListener('click',event=>{const button=event.target.closest?.('#atlas-live-content [data-detail]');if(button)openDetail(button.dataset.detail);});
+  document.addEventListener('change',event=>{if(event.target.id==='atlas-report-slot'){reportSlot=event.target.value;renderModal();}});
   async function poll(epoch) {
     if (!active || !user || epoch !== generation || document.hidden) return;
     controller = new AbortController(); const current = controller;
@@ -298,7 +309,7 @@ window.AtlasLive = (() => {
       if (epoch === generation && active) { data = null; document.getElementById('atlas-live-dialog')?.close(); state = 'Private telemetry unavailable. Sign in with the founder Google account; the VM relay must be online.'; render(); }
     } finally { clearTimeout(timeout); if (controller === current) controller = null; }
   }
-  function leave() { active = false; modal=null; renderedRevision=-1; renderedFreshness=null; document.getElementById('atlas-live-dialog')?.close(); const privateBody=document.getElementById('atlas-dialog-body'); if(privateBody)privateBody.textContent=''; generation++; clearInterval(timer); clearInterval(ticker); controller?.abort(); controller = null; data = null; }
+  function leave() { active = false; modal=null; reportSlot=null; renderedRevision=-1; renderedFreshness=null; document.getElementById('atlas-live-dialog')?.close(); const privateBody=document.getElementById('atlas-dialog-body'); if(privateBody)privateBody.textContent=''; generation++; clearInterval(timer); clearInterval(ticker); controller?.abort(); controller = null; data = null; }
   function enter() { leave(); bindDialog(); active = true; state = user ? 'Connecting to private telemetry…' : 'Sign in to view private paper telemetry.'; render(); const epoch = generation; poll(epoch); timer = setInterval(()=>{if (!controller) poll(epoch);},5000); ticker = setInterval(render,1000); }
   function setUser(next) { leave(); user = next; if (location.hash === '#atlas-dashboard') enter(); }
   document.addEventListener('visibilitychange',()=>{ if (active) { data = null; document.getElementById('atlas-live-dialog')?.close(); state = 'Refreshing private telemetry…'; controller?.abort(); render(); if (!document.hidden) { const epoch = ++generation; clearInterval(timer); poll(epoch); timer=setInterval(()=>{if(!controller)poll(epoch);},5000); } } });
