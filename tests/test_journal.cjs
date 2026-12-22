@@ -7,7 +7,7 @@ async function main(){
  await new Promise(r=>server.listen(8769,'127.0.0.1',r));let browser;
  try{
   browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge',headless:true});
-  const context=await browser.newContext({viewport:{width:1440,height:1100}});
+  const context=await browser.newContext({viewport:{width:1440,height:1100},reducedMotion:'reduce'});
   await context.route('**/firebasejs/**',r=>r.fulfill({contentType:'text/javascript',body:mock}));
   await context.addInitScript(()=>{window.__user={uid:'synthetic-owner',email:'mithunkurian@gmail.com',emailVerified:true,displayName:'Founder',getIdTokenResult:async()=>({token:'synthetic',signInProvider:'google.com'})};});
   let doc=null,commits=0,conflict=false,unavailable=false,ambiguous=false;const history=[];
@@ -55,7 +55,8 @@ async function main(){
   fs.mkdirSync(path.resolve(__dirname,'../.firebase/ui-qa'),{recursive:true});
   await page.screenshot({path:path.resolve(__dirname,'../.firebase/ui-qa/test-journal-desktop.png'),fullPage:true});
   for(const width of [390,320]){
-   await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page overflow at '+width);
+   await page.setViewportSize({width,height:844});await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page overflow at '+width);
+   assert.ok(await page.locator('#sidebar').evaluate(e=>e.getBoundingClientRect().right<=0),'closed phone sidebar must be offscreen');
    assert.ok(await page.locator('.tj-table-scroll').evaluate(e=>e.scrollWidth>e.clientWidth));
    await page.screenshot({path:path.resolve(__dirname,`../.firebase/ui-qa/test-journal-${width}.png`),fullPage:true});
   }
