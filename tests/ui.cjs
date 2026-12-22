@@ -27,7 +27,7 @@ async function main(){
   await page.goto('http://127.0.0.1:8766/',{waitUntil:'networkidle'});
   await page.locator('#portal-app').waitFor({state:'visible'});
   assert.equal(await page.locator('main h1').innerText(),'Development Journal.');
-  assert.equal(await page.locator('nav a').count(),8);
+  assert.equal(await page.locator('nav a').count(),9);
   assert.equal(await page.locator('#sidebar .brand-mark').count(),0);
   assert.match(await page.locator('#sidebar .brand').innerText(),/nexy/);
   assert.equal(await page.locator('#user-name').innerText(),'Founder');

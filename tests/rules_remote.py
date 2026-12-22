@@ -41,6 +41,31 @@ def cases():
         add(False,method,RELAY,data={'schema':2,'payload':'{}'})
         add(False,method,RELAY,data={'schema':1,'payload':123})
         add(False,method,RELAY,data={'schema':1,'payload':'x'*131073})
+    journal=BASE+'atlas_test_journal_v1/current'
+    add(True,'get',OWNER,journal)
+    add(False,'get',RELAY,journal)
+    add(False,'get',None,journal)
+    add(True,'create',RELAY,journal,{'schema':1,'payload':'{}'})
+    add(False,'create',OWNER,journal,{'schema':1,'payload':'{}'})
+    add(False,'update',RELAY,journal,{'schema':1,'payload':'x'*131073})
+    note={'day':'2026-12-22','note':'The connection needs attention.','revision':1,'agent_hash':'a'*64}
+    path=BASE+'atlas_test_journal_notes_v1/2026-12-22'
+    for auth in (OWNER,RELAY,None):
+        add(auth==OWNER,'get',auth,path)
+        add(auth==OWNER,'create',auth,path,note)
+        add(False,'list',auth,path)
+        add(False,'delete',auth,path)
+    for fields in (note|{'note':'x'*3001},note|{'day':'2026-12-23'},note|{'revision':2},note|{'agent_hash':'bad'},note|{'command':'resume'}):
+        add(False,'create',OWNER,path,fields)
+    add(True,'update',OWNER,path,note|{'revision':2})
+    result[-1]['resource']={'data':note}
+    add(False,'update',OWNER,path,note|{'revision':4})
+    result[-1]['resource']={'data':note}
+    add(True,'create',OWNER,path+'/edits/r1',note)
+    for method in ('update','delete','list'):
+        add(False,method,OWNER,path+'/edits/r1',note)
+    add(False,'create',RELAY,path+'/edits/r1',note)
+    add(False,'create',OWNER,path+'/edits/r2',note)
     return result
 
 
