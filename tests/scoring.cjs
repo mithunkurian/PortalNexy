@@ -1,0 +1,15 @@
+"use strict";
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const context={window:{},document:{addEventListener(){}},Date,Intl};
+let source=fs.readFileSync(path.resolve(__dirname,'../atlas-live.js'),'utf8');
+source=source.replace('return {view, enter, leave, setUser};','return {inspect(value){data=value;return {panel:scorePanel(),summary:daySummaryPanel(),details:detailContent("scores")};}};');
+vm.runInNewContext(source,context);
+const r={symbol:'<img src=x>',complete:false,known_points:25,available_weight:50,missing:['Volume'],note:'Evidence only',observed_at:new Date().toISOString(),components:[{label:'Spread',weight:10,grade:null,points:null,value:null}]};
+const data={history:{},limits:{},scorecards:[{day:'2026-12-22',slot:'10:15',loop_id:'L1',scope:'NASDAQ subset',rows:[r]}],day_summary:{day:'2026-12-22',final:false,capital_entered_usd:'100',realized_net_usd:null,closed_strategy_trades:0,open_commitments:1,pending_holds:0,note:'Recorded only'},money:{}};
+let out=context.window.AtlasLive.inspect(data);
+assert.match(out.panel,/Incomplete/);assert.match(out.panel,/&lt;img/);assert.doesNotMatch(out.panel,/<img/);
+assert.match(out.details.body,/Missing/);assert.match(out.summary,/PROVISIONAL/);assert.match(out.summary,/Unknown/);
+r.complete=true;r.score=82;r.original_score=79;out=context.window.AtlasLive.inspect(data);
+assert.match(out.panel,/82\/100/);assert.match(out.panel,/79\/100/);assert.match(out.panel,/Chance of profit: not validated/);
+assert.match(context.window.AtlasLive.inspect({}).panel,/No scored screening loop/);
+console.log('Scoring UI: incomplete/full comparisons, escaping, missing evidence and provisional cash/P&L passed.');
