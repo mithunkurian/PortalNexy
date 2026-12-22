@@ -7,6 +7,14 @@ window.IbkrStatus=(()=>{
   function state(){
     if(!user)return {kind:'checking',label:'IBKR · Not checked',detail:'Sign in to check the private paper connection.'};
     if(!data||!fresh(data.published_at,30))return {kind:'red',label:'IBKR · Unconfirmed',detail:'The current paper-session status cannot be verified. This does not prove you are logged out.'};
+    if(data.ibkr_session){
+      const s=data.ibkr_session;
+      if(data.mode==='paper'&&s.paper_only===true&&fresh(s.checked_at,30)){
+        if(s.logged_in===true&&fresh(s.last_verified_at,90))return {kind:'green',label:'IBKR · Logged in',detail:'IBKR is currently logged in on the VM. Logged in: True. A fresh authenticated paper API check confirms login. Market data and permission to trade are checked separately.'};
+        if(s.logged_in===false)return {kind:'red',label:'IBKR · Logged out',detail:'IBKR is currently logged out on the VM. Logged in: False. '+(s.reason==='login_form_visible'?'Gateway is showing its login form.':'Gateway is not running.')};
+      }
+      return {kind:'red',label:'IBKR · Unconfirmed',detail:'The latest login verification is unavailable or has expired. This does not prove you are logged out.'};
+    }
     if(data.phase==='authentication_required'&&fresh(data.runtime_heartbeat_at,30))return {kind:'red',label:'IBKR · Login needed',detail:'The agent has just reported that paper-session authentication is required. Complete login or approve IB Key if requested.'};
     if(data.mode==='paper'&&data.source_valid===true&&fresh(data.source_at,15)&&fresh(data.runtime_heartbeat_at,30))return {kind:'green',label:'IBKR · Connected',detail:'A fresh native paper-account observation confirms a working API session. This does not mean trading is enabled.'};
     return {kind:'red',label:'IBKR · Unconfirmed',detail:'ATLAS cannot currently verify the paper API session. A broker-data timeout can cause this while Gateway is still logged in; do not assume another login is needed.'};
@@ -29,7 +37,7 @@ window.IbkrStatus=(()=>{
       if(!r.ok)throw Error('unavailable');const raw=await r.text();if(raw.length>180000)throw Error('size');
       const d=JSON.parse(JSON.parse(raw).fields.payload.stringValue);
       if(d.schema!==1||d.scope!=='NASDAQ_US'||d.paper_only!==true||d.currency!=='USD'||!Number.isFinite(Date.parse(d.published_at)))throw Error('scope');
-      if(g===epoch){data={published_at:d.published_at,source_at:d.source_at,runtime_heartbeat_at:d.runtime_heartbeat_at,phase:d.phase,mode:d.mode,source_valid:d.source_valid};render();}
+      if(g===epoch){data={published_at:d.published_at,source_at:d.source_at,runtime_heartbeat_at:d.runtime_heartbeat_at,phase:d.phase,mode:d.mode,source_valid:d.source_valid,ibkr_session:d.ibkr_session};render();}
     }catch{if(g===epoch){data=null;render();}}
     finally{clearTimeout(timeout);if(controller===current)controller=null;}
   }

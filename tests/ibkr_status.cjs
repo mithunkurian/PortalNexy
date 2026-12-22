@@ -16,6 +16,9 @@ async function main(){
    requests++;assert.equal(r.request().method(),'GET');
    const d={schema:1,scope:scenario==='foreign'?'OTHER':'NASDAQ_US',currency:'USD',paper_only:true,published_at:scenario==='stale'?'2020-01-01T00:00:00Z':now,source_at:now,runtime_heartbeat_at:scenario==='old_login'?'2020-01-01T00:00:00Z':now,phase:['login','old_login'].includes(scenario)?'authentication_required':'idle',mode:'paper',source_valid:!['login','old_login','timeout'].includes(scenario),session_open:false};
    if(scenario==='offline')return r.abort('failed');
+   if(['session_in','session_out','session_unknown','session_expired'].includes(scenario)){
+    d.source_valid=false;d.ibkr_session={paper_only:true,checked_at:now,last_verified_at:scenario==='session_expired'?'2026-12-22T11:58:29Z':now,logged_in:scenario==='session_out'?false:scenario==='session_unknown'?null:true,reason:'login_form_visible'};
+   }
    return r.fulfill({contentType:'application/json',body:JSON.stringify({fields:{payload:{stringValue:JSON.stringify(d)}}})});
   });
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -31,6 +34,9 @@ async function main(){
   }
   async function check(next,label){scenario=next;await page.evaluate(()=>window.IbkrStatus.setUser(window.__user));await page.getByText(label,{exact:true}).waitFor();}
   await check('login','IBKR · Login needed');assert.equal(await light.getAttribute('data-state'),'red');
+  await check('session_in','IBKR · Logged in');assert.equal(await light.getAttribute('data-state'),'green');
+  await check('session_out','IBKR · Logged out');assert.equal(await light.getAttribute('data-state'),'red');
+  for(const s of ['session_unknown','session_expired'])await check(s,'IBKR · Unconfirmed');
   for(const s of ['old_login','timeout','stale','foreign','offline'])await check(s,'IBKR · Unconfirmed');
   await check('connected','IBKR · Connected');
   await page.clock.setFixedTime(new Date('2026-12-22T12:00:16Z'));await page.waitForTimeout(1100);
