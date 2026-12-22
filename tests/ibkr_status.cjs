@@ -41,7 +41,7 @@ async function main(){
   await check('connected','IBKR · Connected');
   await page.clock.setFixedTime(new Date('2026-12-22T12:00:16Z'));await page.waitForTimeout(1100);
   assert.equal(await light.innerText(),'IBKR · Unconfirmed');
-  await page.clock.setFixedTime(new Date(now));await check('connected','IBKR · Connected');
+  await page.clock.setFixedTime(new Date(now));await check('session_in','IBKR · Logged in');
   fs.mkdirSync(path.resolve(__dirname,'../.firebase/ui-qa'),{recursive:true});
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});await page.waitForTimeout(250);

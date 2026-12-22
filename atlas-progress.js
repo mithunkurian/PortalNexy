@@ -1,6 +1,6 @@
 "use strict";
 window.ATLAS_TRACKER = {
-  "revision": "452990c3bd55fc6dcf8c53543efe8c2cef30cdda",
+  "revision": "903a95ec96e04a20de26d74abfc39b7d8b3c101a",
   "branch": "main",
   "progress": {
     "updated": "2026-12-22",
@@ -281,7 +281,7 @@ window.ATLAS_TRACKER = {
             "id": "M6.6",
             "name": "Automatic daily readiness, login reminder and guarded paper start",
             "status": "In progress",
-            "implementationStatus": "Owner-private Telegram schedules/live reports and paired-owner read-only /status deployed on VM; fresh book/JVM-bound login flag verified separately from financial-source validity.",
+            "implementationStatus": "Owner-private Telegram schedules/live reports and paired-owner read-only /status deployed; actual owner command reply accepted with phone receipt. Fresh book/JVM-bound login flag verified separately from financial-source validity.",
             "acceptanceGate": "Private pairing, actual provider send/edit and actual owner /status reply with phone receipt passed. Scheduled connection reports and genuine loop/position/final-summary acceptance remain pending; email/initial readiness gates separate. No trading lock cleared.",
             "completionPercent": 75,
             "remainingPercent": 25,
@@ -435,7 +435,7 @@ window.ATLAS_TRACKER = {
             "id": "M8.9",
             "name": "PortalNexy private live monitor",
             "status": "Complete",
-            "implementationStatus": "Deployed native PortalNexy left-navigation monitor with private one-way VM telemetry; actual signed-in founder Edge acceptance passed; new plain login flag deployed in actual VM telemetry; updated portal indicator hosting follows.",
+            "implementationStatus": "Deployed private live monitor and all-page plain IBKR Logged in/Logged out/Unconfirmed indicator, using actual book/JVM-bound login telemetry separate from financial-data validity; hosted/mobile/expiry/auth cleanup checks passed.",
             "acceptanceGate": "Complete: actual publisher authentication/write and signed-in founder hosted display passed; anonymous/publisher reads and command writes denied. Source staleness, scope, escaping, logout/route cleanup, desktop/mobile and read-only/anchor checks passed. Portal monitoring only; existing private VM controls remain separate.",
             "completionPercent": 100,
             "remainingPercent": 0,
@@ -730,17 +730,18 @@ window.ATLAS_TRACKER = {
       "Dec22 explicitly approved follow-up automatic-login drill passed: exactly one additional authentication, initial paper notice handled automatically, two native observations at17:02:43/17:02:57UTC, observer exited17:03:20 and the same dedicated Gateway JVM independently verified healthy at17:05:05/17:05:15. Supervisor stop/start preserved the session with no extra authentication. Full four-row attempt history retained, routine supervision restored, financial/job/control/approval/day-gate histories unchanged and today remains locked. Telegram accepted the final drill report; no IB Key prompt observed. Scheduled native restart, sustained stability and when-required phone approval remain pending; M6.7 stays75%, no hours inferred.",
       "Dec22 plain login status and paired-owner Telegram /status implemented: book/current-JVM-bound authenticated API clock proof,90second expiry, fresh read-only visible-login-form observation and explicit True/False/Unconfirmed. Financial-source failures cannot by themselves mean logged out. Reuses existing clock calls; no added broker RPC/control authority. Private Telegram cursor consumes updates durably before transport, only exact fresh /status from the paired private sender, no historical replay or unknown-delivery retry.108 focused Windows checks passed/3 POSIX skips before final optional observer pin test; isolated headful Java GUI/permit and new login-view checks passed; portal all-route/mobile status QA passed with synthetic auth/data. VM attachment/deployment, actual authenticated status and owner-originated Telegram command acceptance follow. Existing milestones unchanged.",
       "Dec22 plain login/status VM deployment accepted:111 focused VM checks passed, pinned read-only Swing observer attached to the existing persistent Gateway without restart or authentication, and restarted paused worker independently refreshed current-book/JVM login proof. The worker restart client wait expired at45seconds; independent readback confirmed successful service completion and fresh proof. Exact credential metadata, all four authentication-history rows, financial/job/control/approval/day gates and risk/schedule preserved. Real private cloud readback at17:27UTC published logged_in=True with source_valid=False, proving financial-source failure is separate from authentication;14 old fills/day lock/paused entries retained. Dedicated Telegram cursor active with no historical replies; actual owner /status reply acceptance and portal hosting publication follow. Local108 checks passed/3 POSIX skips, isolated headful Java and portal all-page/private/journal/mobile status checks plus8 unit checks passed. M6.6/M6.7 and all milestone estimates unchanged; no hours inferred.",
-      "Dec22 actual paired-owner Telegram /status accepted at17:28:49UTC: existing durable receipt records accepted and service Result=success; owner independently confirmed receiving the plain status reply on the phone. Command acceptance is now operationally verified, separate from synthetic sender/forward/stale/no-replay tests and still-pending scheduled/genuine trading reports. Gateway authentication remains verified independently of financial-source failures; no new login, trading request or day-lock change. Portal plain indicator implementation and all-route/mobile regressions passed; hosting publication follows. Existing milestone estimates/hours unchanged."
+      "Dec22 actual paired-owner Telegram /status accepted at17:28:49UTC: existing durable receipt records accepted and service Result=success; owner independently confirmed receiving the plain status reply on the phone. Command acceptance is now operationally verified, separate from synthetic sender/forward/stale/no-replay tests and still-pending scheduled/genuine trading reports. Gateway authentication remains verified independently of financial-source failures; no new login, trading request or day-lock change. Portal plain indicator implementation and all-route/mobile regressions passed; hosting publication follows. Existing milestone estimates/hours unchanged.",
+      "Dec22 plain login/status portal release3eb5367 deployed:13 hosted public asset SHA-256 hashes matched. Actual-hosted all-route/320/390phone checks passed True with failed financial data, False, Unconfirmed, expiry, fresh/old authentication, malformed/offline/scope, reduced motion, GET-only scope and logout using synthetic auth/data; mobile Logged in screenshot reviewed. Actual private VM cloud login=True was verified separately, and the real owner Telegram /status reply was provider-accepted17:28:49UTC and phone-receipt confirmed by owner. Current Gateway stayed in its independent session; no additional authentication, financial/control/day-gate changes or trading resume. Plain flag /status scope is complete; sustained source stability, scheduled restart/phone-approval and genuine strategy health remain open. Tracker/docs synchronized, estimates and unmeasured hours unchanged; focus returns toM6.2."
     ],
     "blockers": [
-      "M6.7: persistent authenticated session and supervisor lifetime drill passed Dec22; sustained operation, scheduled native restart and when-required IB Key acceptance remain pending. No new authentication authorized or trading-day lock cleared.",
+      "M6.7: persistent authenticated session and supervisor lifetime drill passed Dec22; sustained operation, scheduled native restart and when-required IB Key acceptance remain pending. No further exceptional authentication authorized or trading-day lock cleared.",
       "M6.2: paper login restored and native observations verified after observer exit. Earlier intermittent positions/execution failures and sustained source stability remain unresolved; current day lock retained.",
       "M6.5: genuine strategy position required for positive minute-health operational acceptance; never force an extra mechanical trade. Strategy performance remains unknown without a genuine closed sample. Engineering hours remain unmeasured.",
       "M6.7 75%: real paper login and controlled process-exit recovery passed. Fresh helper logins restricted to11:00\u201323:00 Europe/Stockholm; VM deployment verified. Sustained availability, scheduled native restart and IB Key approval when required remain pending. Existing connections and position monitoring continue overnight; an already-started approval can arrive later. Today's failed16:00Stockholm day lock remains intact.",
       "M2.4: genuine historical entitlement/pacing and complete score observations pending. Observation only; revised/original weights not scientifically validated. Full SPY-holdings coverage not yet enabled.",
       "M6.6 75%: owner-private Telegram setup is enabled; expanded reporting deployed. Scheduled phone delivery and genuine L/H/fill/final-summary acceptance pending; SMTP remains disabled. No manual/day/risk lock is cleared."
     ],
-    "currentFeature": "M6.6",
+    "currentFeature": "M6.2",
     "phases": [
       {
         "id": "P1",
