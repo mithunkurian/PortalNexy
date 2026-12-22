@@ -1,6 +1,6 @@
 "use strict";
 window.ATLAS_TRACKER = {
-  "revision": "2cb4e6bbac63a551dad9ba1df5ff7c3a29e5e9ea",
+  "revision": "269d5b27ee367bf51d086bee340b29152e387c2c",
   "branch": "main",
   "progress": {
     "updated": "2026-12-22",
@@ -702,7 +702,8 @@ window.ATLAS_TRACKER = {
       "Dec22 final observation/report follow-up: VM119 discovery/news/screening/Telegram-flow checks passed after the core158-check deployment; worker/Gateway identities and exact financial/job/control/guard histories retained. Telegram accepted the real configuration/status message and its private-message edit, with no handset receipt inferred. Native readiness remains unconfirmed at09:42UTC: API open, positions snapshot timed out; entries paused,14 historical mechanical fills/28 attempts retained, no genuine scores yet. Added explicit no-total/no-rank wording for incomplete shortlists;10 local Telegram-flow checks passed. Portal mobile intrinsic-width correction passed component-bounds and visual review; targeted scoring browser QA, full historical private browser regression and8 unit checks passed with synthetic auth/data. Hosting publication follows. M2.4 remains75%, overall M2 94% solely because new scope was added; prior M2 components retain100%. No risk/schedule-policy edits, scan/order replay, scientific validation or inferred hours.",
       "Dec22 scoring/reporting publication accepted: PortalNexy62cd31f deployed to existing Firebase hosting, all11 actual hosted asset hashes matched the tested build. Actual-hosted scoring desktop/phone QA passed with synthetic authentication/data, including visible shortlist, original/revised comparison, incomplete rows, KPI dialog, provisional cash/P&L and GET-only access. Final local all-page/tracker/journal browser QA and existing private ATLAS browser regression passed after the mobile intrinsic-width fix;8 portal unit checks and scoring/status JavaScript checks passed. VM core158 checks plus final120 follow-up checks passed; dependency check clean. Telegram accepted the real configuration/status send and edit; no phone read receipt or scheduled/genuine trading outcome inferred. Current broker readiness remains unconfirmed due a positions snapshot timeout, entries paused; zero genuine scorecards yet. M2.4 stays75%, M2 94% for added scope, M6 86%, M7 83%, M1/M3-M5/M8 accepted components unchanged. Full SPY coverage and scientific validation remain pending; no trading controls, claims, limits or hours invented.",
       "Dec22 scientific-evidence retention correction: added an independent owner-only, book-scoped SQLite score archive with immutable payload fingerprints and cross-day retention. The bounded current-day dashboard snapshot no longer represents the sole evidence store; identical observations deduplicate and later days do not erase earlier observations. No trading ledger, control or order authority added. Local27 scoring/flow/relay checks passed, including day rollover and duplicate archive tests. VM targeted deployment verification follows; M2.4 remains75% with genuine observations/scientific acceptance pending, no inferred hours.",
-      "Dec22 cross-day score archive deployed and accepted:35 focused VM score/pipeline/read-only relay tests passed, including rollover retention and immutable deduplication. Gateway process and exact financial/job/control/automatic-guard histories preserved while the paused/flat worker loaded the archive writer. No genuine scorecard or scientific performance is claimed before an eligible real scan. Portal application/UI acceptance and five Telegram connection schedules remain deployed; latest status/tracker publication includes this retention gate. M2.4 stays75%; no trading resume, changed risk, replay or inferred hours."
+      "Dec22 cross-day score archive deployed and accepted:35 focused VM score/pipeline/read-only relay tests passed, including rollover retention and immutable deduplication. Gateway process and exact financial/job/control/automatic-guard histories preserved while the paused/flat worker loaded the archive writer. No genuine scorecard or scientific performance is claimed before an eligible real scan. Portal application/UI acceptance and five Telegram connection schedules remain deployed; latest status/tracker publication includes this retention gate. M2.4 stays75%; no trading resume, changed risk, replay or inferred hours.",
+      "Dec22 owner selected a minimum two-calendar-month paper-testing campaign before considering real-money trading. Initial earliest review is2027-02-22; a verified campaign start is not yet recorded and later operational start/outages or insufficient evidence extend the period. Documented operational, genuine-order/health/reconciliation, cost-adjusted strategy, uncertainty and notification review gates. No trade quota, guaranteed profitability, automatic date-based conversion, live-account binding, funding approval, risk change or broker action. Existing source/readiness blocker and all paper controls remain; milestone percentages and unmeasured hours unchanged."
     ],
     "blockers": [
       "M6.2: current broker readiness unconfirmed after Dec22 deployment: API port is open, but native positions snapshot timed out; root cause remains unknown, entries paused. This is not evidence that another login or a subscription purchase is required. Prior financial/trading claims retained.",
@@ -746,6 +747,17 @@ window.ATLAS_TRACKER = {
         ]
       }
     ],
-    "progressMethod": "Engineering completion estimates, not measured hours or proof of trading readiness. Feature stages: 0% not started; 25% foundation; 50% core implementation and automated checks; 75% deployed with partial actual acceptance; 100% required implementation and validation accepted. Milestones use the rounded, equally weighted mean of their feature estimates. Accepted-feature counts remain separate. Remaining work = 100 minus completion; estimates can change when defects or scope are discovered."
+    "progressMethod": "Engineering completion estimates, not measured hours or proof of trading readiness. Feature stages: 0% not started; 25% foundation; 50% core implementation and automated checks; 75% deployed with partial actual acceptance; 100% required implementation and validation accepted. Milestones use the rounded, equally weighted mean of their feature estimates. Accepted-feature counts remain separate. Remaining work = 100 minus completion; estimates can change when defects or scope are discovered.",
+    "paperTestingPlan": {
+      "mode": "paper_only",
+      "ownerDecisionDate": "2026-12-22",
+      "minimumCalendarMonths": 2,
+      "initialEarliestReviewDate": "2027-02-22",
+      "verifiedStartDate": null,
+      "automaticLiveTransition": false,
+      "status": "Planned; verified operational start pending",
+      "extensionRule": "At least two calendar months from verified operational start; extend if acceptance evidence is insufficient.",
+      "liveGate": "Separate live implementation review and new explicit owner authorization; no live orders or funding approved."
+    }
   }
 };
