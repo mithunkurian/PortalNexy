@@ -214,7 +214,8 @@ async function main(){
   assert.equal(await page.locator('.atlas-more-details').evaluate(e=>e.open),false);
   await page.evaluate(()=>{location.hash='#overview';});
   await page.locator('main h1').filter({hasText:'Intelligence with discipline.'}).waitFor();
-  const atLeave=count;await page.waitForTimeout(5500);assert.equal(count,atLeave);
+  const atLeave=count;await page.waitForTimeout(5500);assert.ok(count>atLeave); // Global IBKR header continues on other pages.
+  assert.equal(await page.locator('#atlas-live-content').count(),0);
   assert.deepEqual(errors,[]);
   console.log('Private ATLAS UI: daily stages/scheduled/running/blocked/no-trade, Stockholm/New York times, modal/focus/refresh, fresh/stale display, paper scope, escaping, desktop/mobile, GET-only requests, route cleanup and logout passed (synthetic auth/data).');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}

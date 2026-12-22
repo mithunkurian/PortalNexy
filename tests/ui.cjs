@@ -32,7 +32,7 @@ async function main(){
   assert.match(await page.locator('#sidebar .brand').innerText(),/nexy/);
   assert.equal(await page.locator('#user-name').innerText(),'Founder');
   assert.equal(await page.evaluate(()=>localStorage.getItem('portalnexy-strategy-draft:offline')),'preserved draft');
-  assert.equal(requests.some(url=>/firestore|alpaca|ibkr|forward|option-lab/i.test(url)),false);
+  assert.equal(requests.some(url=>/firestore|alpaca|ibkr|forward|option-lab/i.test(url)&&!new URL(url).pathname.endsWith('/ibkr-status.js')),false);
   assert.equal(await page.locator('[id^="page-"]').count(),0);
   assert.equal(await page.locator('.milestone').count(),6);
   assert.equal(await page.locator('.milestone.validated').count(),2);
