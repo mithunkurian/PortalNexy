@@ -6,18 +6,22 @@ window.IbkrStatus=(()=>{
   const fresh=(at,seconds)=>{const age=(Date.now()-Date.parse(at))/1000;return Number.isFinite(age)&&age>=-2&&age<=seconds;};
   function state(){
     if(!user)return {kind:'checking',label:'IBKR · Not checked',detail:'Sign in to check the private paper connection.'};
-    if(!data||!fresh(data.published_at,30))return {kind:'red',label:'IBKR · Unconfirmed',detail:'The current paper-session status cannot be verified. This does not prove you are logged out.'};
+    if(!data||!fresh(data.published_at,30))return {kind:'red',label:'IBKR · Status offline',detail:'The portal cannot read a current VM status update. Check the VM reporter or your internet connection. This is a status-check failure, not proof of logout.'};
     if(data.ibkr_session){
       const s=data.ibkr_session;
       if(data.mode==='paper'&&s.paper_only===true&&fresh(s.checked_at,30)){
         if(s.logged_in===true&&fresh(s.last_verified_at,90))return {kind:'green',label:'IBKR · Logged in',detail:'IBKR is currently logged in on the VM. Logged in: True. A fresh authenticated paper API check confirms login. Market data and permission to trade are checked separately.'};
-        if(s.logged_in===false)return {kind:'red',label:'IBKR · Logged out',detail:'IBKR is currently logged out on the VM. Logged in: False. '+(s.reason==='login_form_visible'?'Gateway is showing its login form.':'Gateway is not running.')};
+        if(s.logged_in===false){
+          const label=['phone_approval_required','awaiting_phone_approval'].includes(s.reason)?'Phone approval':['automatic_login_in_progress','restoring_gateway_helpers','restarting_gateway_safely'].includes(s.reason)?'Logging in':'Not logged in';
+          return {kind:'red',label:'IBKR · '+label,detail:'IBKR is not logged in. Logged in: False. '+(typeof s.detail==='string'?s.detail.slice(0,600):'Gateway is waiting for paper login.')};
+        }
+        return {kind:'red',label:['gateway_starting','restoring_gateway_helpers','restarting_gateway_safely','awaiting_login_verification'].includes(s.reason)?'IBKR · Starting':'IBKR · Check failed',detail:typeof s.detail==='string'?s.detail.slice(0,600):'The authenticated login check is unavailable. The API connection or login helper needs attention.'};
       }
-      return {kind:'red',label:'IBKR · Unconfirmed',detail:'The latest login verification is unavailable or has expired. This does not prove you are logged out.'};
+      return {kind:'red',label:'IBKR · Check failed',detail:'The login verification has expired or belongs to a different session. Check the VM reporter and login helper.'};
     }
     if(data.phase==='authentication_required'&&fresh(data.runtime_heartbeat_at,30))return {kind:'red',label:'IBKR · Login needed',detail:'The agent has just reported that paper-session authentication is required. Complete login or approve IB Key if requested.'};
     if(data.mode==='paper'&&data.source_valid===true&&fresh(data.source_at,15)&&fresh(data.runtime_heartbeat_at,30))return {kind:'green',label:'IBKR · Connected',detail:'A fresh native paper-account observation confirms a working API session. This does not mean trading is enabled.'};
-    return {kind:'red',label:'IBKR · Unconfirmed',detail:'ATLAS cannot currently verify the paper API session. A broker-data timeout can cause this while Gateway is still logged in; do not assume another login is needed.'};
+    return {kind:'red',label:'IBKR · Check failed',detail:'The authenticated API check is unavailable. Gateway may still be logged in; the API connection needs attention.'};
   }
   function render(){
     const light=document.getElementById('ibkr-status');if(!light)return;

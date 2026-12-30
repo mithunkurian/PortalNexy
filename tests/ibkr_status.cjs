@@ -16,8 +16,10 @@ async function main(){
    requests++;assert.equal(r.request().method(),'GET');
    const d={schema:1,scope:scenario==='foreign'?'OTHER':'NASDAQ_US',currency:'USD',paper_only:true,published_at:scenario==='stale'?'2020-01-01T00:00:00Z':now,source_at:now,runtime_heartbeat_at:scenario==='old_login'?'2020-01-01T00:00:00Z':now,phase:['login','old_login'].includes(scenario)?'authentication_required':'idle',mode:'paper',source_valid:!['login','old_login','timeout'].includes(scenario),session_open:false};
    if(scenario==='offline')return r.abort('failed');
-   if(['session_in','session_out','session_unknown','session_expired'].includes(scenario)){
+   if(['session_in','session_out','session_unknown','session_expired','phone','restoring','starting'].includes(scenario)){
     d.source_valid=false;d.ibkr_session={paper_only:true,checked_at:now,last_verified_at:scenario==='session_expired'?'2026-12-22T11:58:29Z':now,logged_in:scenario==='session_out'?false:scenario==='session_unknown'?null:true,reason:'login_form_visible'};
+    if(['phone','restoring'].includes(scenario))Object.assign(d.ibkr_session,{logged_in:false,reason:scenario==='phone'?'phone_approval_required':'restoring_gateway_helpers',detail:scenario==='phone'?'Approve IB Key in IBKR Mobile.':'Restoring helpers after restart.'});
+    if(scenario==='starting')Object.assign(d.ibkr_session,{logged_in:null,reason:'awaiting_login_verification',detail:'Paper login submitted; waiting for its authenticated API check.'});
    }
    return r.fulfill({contentType:'application/json',body:JSON.stringify({fields:{payload:{stringValue:JSON.stringify(d)}}})});
   });
@@ -35,18 +37,21 @@ async function main(){
   async function check(next,label){scenario=next;await page.evaluate(()=>window.IbkrStatus.setUser(window.__user));await page.getByText(label,{exact:true}).waitFor();}
   await check('login','IBKR · Login needed');assert.equal(await light.getAttribute('data-state'),'red');
   await check('session_in','IBKR · Logged in');assert.equal(await light.getAttribute('data-state'),'green');
-  await check('session_out','IBKR · Logged out');assert.equal(await light.getAttribute('data-state'),'red');
-  for(const s of ['session_unknown','session_expired'])await check(s,'IBKR · Unconfirmed');
-  for(const s of ['old_login','timeout','stale','foreign','offline'])await check(s,'IBKR · Unconfirmed');
+  await check('session_out','IBKR · Not logged in');assert.equal(await light.getAttribute('data-state'),'red');
+  await check('phone','IBKR · Phone approval');await check('restoring','IBKR · Logging in');
+  await check('starting','IBKR · Starting');
+  for(const s of ['session_unknown','session_expired','old_login','timeout'])await check(s,'IBKR · Check failed');
+  for(const s of ['stale','foreign','offline'])await check(s,'IBKR · Status offline');
   await check('connected','IBKR · Connected');
   await page.clock.setFixedTime(new Date('2026-12-22T12:00:16Z'));await page.waitForTimeout(1100);
-  assert.equal(await light.innerText(),'IBKR · Unconfirmed');
+  assert.equal(await light.innerText(),'IBKR · Check failed');
   await page.clock.setFixedTime(new Date(now));await check('session_in','IBKR · Logged in');
   fs.mkdirSync(path.resolve(__dirname,'../.firebase/ui-qa'),{recursive:true});
   for(const width of [1440,390,320]){
    await page.setViewportSize({width,height:900});await page.waitForTimeout(250);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'header overflow at '+width);
    assert.ok(await light.isVisible());assert.equal(await light.locator('.ibkr-status-dot').evaluate(e=>getComputedStyle(e).animationName),'none');
+   await check('phone','IBKR · Phone approval');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone approval header overflow');await check('session_in','IBKR · Logged in');
    await page.screenshot({path:path.resolve(__dirname,`../.firebase/ui-qa/ibkr-status-${width}.png`),fullPage:true});
   }
   await light.click();await page.evaluate(()=>window.__authListener(null));
