@@ -10,9 +10,9 @@ window.IbkrStatus=(()=>{
     if(data.ibkr_session){
       const s=data.ibkr_session;
       if(data.mode==='paper'&&s.paper_only===true&&fresh(s.checked_at,30)){
-        if(s.logged_in===true&&fresh(s.last_verified_at,90))return {kind:'green',label:'IBKR · Logged in',detail:'IBKR is currently logged in on the VM. Logged in: True. A fresh authenticated paper API check confirms login. Market data and permission to trade are checked separately.'};
+        if(s.logged_in===true&&fresh(s.last_verified_at,90))return {kind:'green',label:'IBKR · Logged in',detail:'IBKR is currently logged in on the VM. Logged in: True. A fresh authenticated paper API check confirms login. Market data and permission to trade are checked separately.'+(s.automatic_login_paused?' Automatic login is paused until /login.':'')};
         if(s.logged_in===false){
-          const label=['phone_approval_required','awaiting_phone_approval'].includes(s.reason)?'Phone approval':['automatic_login_in_progress','restoring_gateway_helpers','restarting_gateway_safely'].includes(s.reason)?'Logging in':'Not logged in';
+          const label=s.automatic_login_paused?'Paused':['phone_approval_required','awaiting_phone_approval'].includes(s.reason)?'Phone approval':['automatic_login_in_progress','restoring_gateway_helpers','restarting_gateway_safely'].includes(s.reason)?'Logging in':'Not logged in';
           return {kind:'red',label:'IBKR · '+label,detail:'IBKR is not logged in. Logged in: False. '+(typeof s.detail==='string'?s.detail.slice(0,600):'Gateway is waiting for paper login.')};
         }
         return {kind:'red',label:['gateway_starting','restoring_gateway_helpers','restarting_gateway_safely','awaiting_login_verification'].includes(s.reason)?'IBKR · Starting':'IBKR · Check failed',detail:typeof s.detail==='string'?s.detail.slice(0,600):'The authenticated login check is unavailable. The API connection or login helper needs attention.'};
