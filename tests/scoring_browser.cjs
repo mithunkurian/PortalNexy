@@ -17,7 +17,7 @@ async function main(){
   try {await page.getByRole('heading',{name:'Screening scores — observation only'}).waitFor({timeout:8000});}
   catch(error){console.error('Synthetic UI errors:',errors);console.error((await page.locator('body').innerText()).slice(-1800));throw error;}
   assert.equal(await page.locator('.atlas-more-details').evaluate(e=>e.open),false);
-  assert.ok(await page.getByText('82/100',{exact:true}).isVisible());assert.ok(await page.getByText('Incomplete',{exact:true}).first().isVisible());
+  assert.ok(await page.getByText('82/100',{exact:true}).isVisible());assert.ok(await page.getByText('Not scored',{exact:true}).first().isVisible());
   await page.locator('[data-detail="scores"]').click();await page.getByRole('heading',{name:'Experimental score evidence'}).waitFor();
   assert.ok(await page.getByText('Trend',{exact:true}).first().isVisible());await page.keyboard.press('Escape');
   fs.mkdirSync(path.resolve(__dirname,'../.firebase/ui-qa'),{recursive:true});

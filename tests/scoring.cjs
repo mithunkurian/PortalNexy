@@ -7,7 +7,7 @@ vm.runInNewContext(source,context);
 const r={symbol:'<img src=x>',complete:false,known_points:25,available_weight:50,missing:['Volume'],note:'Evidence only',observed_at:new Date().toISOString(),components:[{label:'Spread',weight:10,grade:null,points:null,value:null}]};
 const data={history:{},limits:{},scorecards:[{day:'2026-12-22',slot:'10:15',loop_id:'L1',scope:'NASDAQ subset',rows:[r]}],day_summary:{day:'2026-12-22',final:false,capital_entered_usd:'100',realized_net_usd:null,closed_strategy_trades:0,open_commitments:1,pending_holds:0,note:'Recorded only'},money:{}};
 let out=context.window.AtlasLive.inspect(data);
-assert.match(out.panel,/Incomplete/);assert.match(out.panel,/&lt;img/);assert.doesNotMatch(out.panel,/<img/);
+assert.match(out.panel,/Not scored/);assert.match(out.panel,/&lt;img/);assert.doesNotMatch(out.panel,/<img/);
 assert.match(out.details.body,/Missing/);assert.match(out.summary,/PROVISIONAL/);assert.match(out.summary,/Unknown/);
 r.complete=true;r.score=82;r.original_score=79;out=context.window.AtlasLive.inspect(data);
 assert.match(out.panel,/82\/100/);assert.match(out.panel,/79\/100/);assert.match(out.panel,/Chance of profit: not validated/);
