@@ -1,70 +1,109 @@
 'use strict';
-window.NexyHealth = (() => {
-  const colors = ['#00a98b','#287cf3','#ef6579','#8863e4','#f2a832'];
-  const icons = [
-    'M12 3v18M5 21h14M3 6h18M6 6l-4 10h8L6 6m12 0-4 10h8L18 6',
-    'M6 3q-4 2-2 10h6Q11 2 6 3M5 16v3h4v-3zM17 7q-4 0-3 10h6Q22 7 17 7M15 20v2h4v-2z',
-    'M2 10C0 3 8 1 12 7c5-7 14-2 9 6l-9 9-9-9M3 12h5l2-4 4 8 2-4h5',
-    'M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z'
-  ];
-  function icon(i){
-    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${colors[i]}" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="${icons[i]}"/></svg>`;
+window.NexyHealth=(()=>{
+ const base='https://firestore.googleapis.com/v1/projects/portalnexy/databases/(default)/documents/nexy_health_days';
+ const keys=['weight','fat','eaten','burned'];
+ const units=['kg','%','kcal','kcal'];
+ const labels=['Weight','Body fat','Calories eaten','Total burned'];
+ const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm'}).format(new Date());
+ function parse(raw){
+  const [day,...values]=raw.split(',');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day||day>today()||values.length!==4)throw Error('Invalid date');
+  const row={day};
+  values.forEach((v,i)=>{
+   if(v==='')return;
+   if(!/^\d+(\.\d+)?$/.test(v)||Number(v)>[1000,100,100000,100000][i]||(!i&&!Number(v)))throw Error('Invalid reading');
+   row[keys[i]]=Number(v);
+  });
+  if(Object.keys(row).length===1)throw Error('Missing readings');
+  return row;
+ }
+ let pending=null,invalid=false;
+ function capture(){
+  if(!location.hash.startsWith('#health-import='))return;
+  pending=null;invalid=false;
+  const raw=location.hash.slice(15);
+  history.replaceState(null,'','/#health');
+  try{pending=parse(raw)}catch{invalid=true}
+ }
+ capture();
+ window.addEventListener('hashchange',capture);
+ const fmt=(v,i)=>v==null?'—':v.toLocaleString('en-GB',{maximumFractionDigits:2})+' '+units[i];
+ const cards=row=>'<div class="nh-stats">'+keys.map((k,i)=>`<section><div class="nh-label">${labels[i]}</div><div class="nh-value">${fmt(row[k],i)}</div></section>`).join('')+'</div>';
+ function view(){
+  return `<div class="nh"><div class="nh-head"><div><h1>Nexy Health</h1><small>Samsung Health · Stockholm time</small></div><button id="nh-refresh">Refresh</button></div>
+   <div id="nh-review"></div><p role="status" id="nh-status">Loading private records…</p>
+   <div id="nh-results"></div></div>`;
+ }
+ async function request(url,method='GET',body){
+  const owner=firebase.auth().currentUser;
+  if(!owner)throw Error('Sign in required');
+  const token=await owner.getIdToken();
+  const response=await fetch(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:body?JSON.stringify(body):undefined});
+  if(!response.ok||firebase.auth().currentUser!==owner)throw Error('Request failed');
+  return response.json();
+ }
+ function trend(rows,k){
+  const available=rows.filter(r=>r[k]!=null);
+  if(available.length<2)return '<small>Sync two or more measurement dates to see a trend.</small>';
+  const dates=available.map(r=>Date.parse(r.day));
+  const values=available.map(r=>r[k]);
+  const low=Math.min(...values),high=Math.max(...values);
+  const points=values.map((v,i)=>[12+376*(dates[i]-dates[0])/(dates.at(-1)-dates[0]),high===low?56:98-84*(v-low)/(high-low)]);
+  return `<svg viewBox="0 0 400 125" role="img" aria-label="${labels[keys.indexOf(k)]} trend"><polyline points="${points.join(' ')}" fill="none" stroke="#009c81" stroke-width="3"/>${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="4" fill="#087d70"><title>${available[i].day} · ${values[i]}</title></circle>`).join('')}<text x="0" y="122">${available[0].day}</text><text x="400" y="122" text-anchor="end">${available.at(-1).day}</text></svg>`;
+ }
+ function enter(){
+  const root=document.querySelector('.nh');
+  const status=root.querySelector('#nh-status');
+  const preview=root.querySelector('#nh-review');
+  const results=root.querySelector('#nh-results');
+  let rows=[];
+  function render(selected){
+   const current=rows.find(r=>r.day===selected)||rows.at(-1);
+   if(!current){results.innerHTML='<section><h2>No synced days yet</h2>Choose a day in the Android companion and tap Sync to portal.</section>';return}
+   const recent=rows.filter(r=>r.day<=current.day&&Date.parse(current.day)-Date.parse(r.day)<7*86400000&&r.weight!=null);
+   const mean=recent.length?recent.reduce((s,r)=>s+r.weight,0)/recent.length:null;
+   results.innerHTML=`<div class="nh-head"><h2>Daily readings</h2><select aria-label="Synced day">${rows.slice().reverse().map(r=>`<option ${r===current?'selected':''}>${r.day}</option>`).join('')}</select></div>
+    ${cards(current)}<div class="nh-charts"><section><h2>Weight · kg</h2><p>7-day average · ${fmt(mean,0)} (${recent.length} readings)</p>${trend(rows,'weight')}</section>
+    <section><h2>Body fat · %</h2><p>Latest synced measurements</p>${trend(rows,'fat')}</section></div>
+    <section class="nh-history"><h2>Calorie history</h2><small>Daily deficit = total burned − eaten. Check food logs before using these estimates.</small>
+    <table><thead><tr><th>Date</th><th>Eaten</th><th>Burned</th><th>Deficit</th></tr></thead><tbody>${rows.slice().reverse().map(r=>`<tr><td>${r.day}</td><td>${r.eaten??'—'}</td><td>${r.burned??'—'}</td><td>${r.eaten==null||r.burned==null?'—':r.burned-r.eaten}</td></tr>`).join('')}</tbody></table></section>`;
+   results.querySelector('select').onchange=e=>render(e.target.value);
   }
-  function line(values,width,height){
-    const points=values.map((v,i)=>[i*width/(values.length-1),height*(1-v)]);
-    return points.slice(1).reduce((path,[x,y],i)=>{
-      const [prevX,prevY]=points[i];
-      const mid=(prevX+x)/2;
-      return path+' C'+mid+' '+prevY+' '+mid+' '+y+' '+x+' '+y;
-    },'M'+points[0].join(' '));
+  async function load(selected){
+   try{
+    const response=await request(base+'?pageSize=90&orderBy=day%20desc');
+    if(!root.isConnected)return;
+    rows=(response.documents||[]).map(doc=>{
+     const fields=doc.fields;
+     return parse([fields.day.stringValue,...keys.map(k=>fields[k]?.doubleValue??fields[k]?.integerValue??'')].join(','));
+    }).reverse();
+    status.textContent='Last 90 synced dates · '+new Date().toLocaleTimeString();
+    render(selected);
+   }catch{status.textContent='Unable to load records. Check your connection and sign-in, then refresh.'}
   }
-  function stat(label,value,unit,delta,values,i){
-    const d=line(values,76,38);
-    return `<section><div class="nh-label">${icon(i)} ${label}</div>
-      <div class="nh-value">${value} <small>${unit}</small></div>
-      <small><b>${delta}</b> vs yesterday</small>
-      <svg class="nh-spark" viewBox="0 0 76 46" aria-hidden="true">
-      <defs><linearGradient id="spark${i}" x2="0" y2="1"><stop stop-color="${colors[i]}" stop-opacity=".2"/><stop offset="1" stop-color="${colors[i]}" stop-opacity="0"/></linearGradient></defs>
-      <path d="${d} V46 H0Z" fill="url(#spark${i})"/><path d="${d}" stroke="${colors[i]}" stroke-width="2.3" fill="none"/></svg></section>`;
+  if(invalid)preview.textContent='Invalid readings. Reopen Sync to portal on your phone.';
+  if(pending){
+   const draft=pending;
+   preview.innerHTML=`<section><h2>Review ${draft.day}</h2>${cards(draft)}<p>Save available readings to your private portal. Existing values for the same date will be updated. Missing readings leave prior values intact.</p><button id="nh-save">Save to portal</button> <button id="nh-dismiss">Cancel</button><p role="status"></p></section>`;
+   preview.querySelector('#nh-dismiss').onclick=()=>{pending=null;preview.replaceChildren()};
+   preview.querySelector('#nh-save').onclick=async()=>{
+    preview.querySelectorAll('button').forEach(b=>b.disabled=true);
+    const fields={day:{stringValue:draft.day}};
+    for(const k of keys)if(draft[k]!=null)fields[k]={doubleValue:draft[k]};
+    const mask=Object.keys(fields).map(k=>'updateMask.fieldPaths='+k).join('&');
+    try{
+     await request(base+'/'+draft.day+'?'+mask,'PATCH',{fields});
+     pending=null;
+     preview.textContent='Saved to Nexy Health · '+draft.day;
+     await load(draft.day);
+    }catch{
+     preview.querySelector('p[role=status]').textContent='Save unconfirmed. Check your connection and retry.';
+     preview.querySelectorAll('button').forEach(b=>b.disabled=false);
+    }
+   };
   }
-  function chart(days){
-    const intake=[1900,2100,1800,2020,1950,2140,1900,2020,2180,2010,1840,2120,2000,1910,2050,1870,2010,2200,2080,1960,2150,2040,1920,2210,2070,1750,2020,1840,2100,2100].slice(-days);
-    const burn=intake.map((v,i)=>v+[440,450,400,530,590,570,630][(i+35-days)%7]);
-    const labels=[1600,2000,2400,2800];
-    const y=v=>195-(v-1600)*.15;
-    const x=i=>52+i*472/(days-1);
-    const series=[intake,burn].map((values,i)=>{
-      const d=line(values.map(v=>(v-1600)/1200),472,180);
-      return `<g transform="translate(52 15)"><defs><linearGradient id="energy${i}" x2="0" y2="1"><stop stop-color="${colors[i]}" stop-opacity=".14"/><stop offset="1" stop-color="${colors[i]}" stop-opacity="0"/></linearGradient></defs>
-        <path d="${d} V180 H0Z" fill="url(#energy${i})"/><path d="${d}" fill="none" stroke="${colors[i]}" stroke-width="2.8"/></g>`+
-        values.map((v,j)=>`<circle cx="${x(j)}" cy="${y(v)}" r="${days===7?4:2.5}" stroke="white" fill="${colors[i]}"><title>Dec ${31-days+j} · ${v} kcal</title></circle>`).join('');
-    }).join('');
-    return `<svg viewBox="0 0 550 228" role="img" aria-label="Sample daily energy intake and expenditure for ${days} days">${labels.map(v=>`<text x="0" y="${y(v)+4}">${v.toLocaleString('en-US')}</text><path d="M47 ${y(v)}H530" stroke="#dfe6ee" stroke-dasharray="3 4"/>`).join('')}${series}
-      ${intake.map((v,i)=>i%Math.ceil(days/7)===0||i===days-1?`<text x="${x(i)}" y="221" text-anchor="middle">${31-days+i} Dec</text>`:'').join('')}</svg>`;
-  }
-  function view(){
-    return `<div class="nh"><div class="nh-head"><div><h1>Health overview</h1><small>Wednesday, 30 December 2026</small></div>
-    <div class="nh-actions"><small>🟠 Sample data</small><a href="http://localhost:4781/" target="_blank" rel="noopener noreferrer">Open personal dashboard ↗</a></div></div>
-    <div class="nh-stats">
-    ${stat('Body weight','88.4','kg','−0.2 kg',[.9,.75,.83,.44,.57,.22,.07],0)}
-    ${stat('Steps','8,426','steps','+1,220',[.08,.64,.34,.91,.49,.43,.69],1)}
-    ${stat('Resting heart rate','62','bpm','−2 bpm',[.3,.86,.06,.7,.36,.91,.53],2)}
-    ${stat('Sleep duration','7h 24m','','+18 min',[.05,.8,.2,.9,.42,.49,.71],3)}
-    </div>
-    <div class="nh-charts"><section><div class="nh-head"><h2>Energy balance (kcal)</h2><select aria-label="Energy balance period"><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option></select></div>
-    <div class="nh-key"><small><i></i>Consumed</small><small><i style="background:#287cf3"></i>Burned</small></div>
-    <div id="nh-energy">${chart(7)}</div></section>
-    <section><div class="nh-head"><h2>Macronutrients</h2><small>30 Dec</small></div>
-    <div class="nh-macros"><div class="nh-ring"><div><strong>2,100</strong><small>kcal</small></div></div><div>
-    ${['Carbs','Protein','Fat'].map((name,i)=>`<div class="nh-item"><div class="nh-head"><span><i style="background:${colors[[0,1,4][i]]}"></i>${name}</span><strong>${[45,28,27][i]}%</strong></div><small>${[235,146,64][i]} g</small></div>`).join('')}</div></div></section></div>
-    <div class="nh-bottom"><section><h2>Daily goals</h2>${[['Steps','8,426 / 10,000',84,1],['Active time','52 / 60 min',87,0],['Protein','146 / 160 g',91,4]].map(([label,val,n,i])=>`<div class="nh-head">${label}<small>${val}</small></div><div class="nh-track"><div style="width:${n}%;background:${colors[i]}"></div></div>`).join('')}</section>
-    <section><div class="nh-head"><h2>Sleep stages</h2><small>Last night</small></div><div class="nh-value">7h 24m</div>
-    <div class="nh-sleep"></div>${['Deep · 1h 24m','Light · 4h','REM · 2h','Awake · 18m'].map((v,i)=>`<small><i style="background:${colors[[3,1,0,4][i]]}"></i>${v}</small>`).join(' ')}</section>
-    <section><h2>Recent workouts</h2>${['Strength training','Outdoor walk','Cycling'].map((v,i)=>`<div class="nh-item nh-head"><div>${v}<small>${30-i} Dec</small></div><strong>${[35,42,25][i]} min</strong></div>`).join('')}</section></div></div>`;
-  }
-  function enter(){
-    const select=document.querySelector('.nh select');
-    select.onchange=()=>document.querySelector('#nh-energy').innerHTML=chart(Number(select.value));
-  }
-  return {view,enter};
+  root.querySelector('#nh-refresh').onclick=()=>load();
+  load();
+ }
+ return {view,enter};
 })();

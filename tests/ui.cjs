@@ -30,9 +30,8 @@ async function main(){
   assert.equal(await page.locator('nav a').count(),10);
   await page.locator('nav a[href="#health"]').click();
   await page.locator('.nh h1').waitFor();
-  assert.equal(await page.locator('#nh-energy circle').count(),14);
-  await page.selectOption('.nh select','30');
-  assert.equal(await page.locator('#nh-energy circle').count(),60);
+  assert.equal(await page.locator('#nh-refresh').count(),1);
+  assert.equal(await page.locator('.nh').innerText().then(t=>t.includes('Sample data')),false);
   await page.locator('nav a[href="#development-journal"]').click();
   await page.locator('.milestone').first().waitFor();
   assert.equal(await page.locator('#sidebar .brand-mark').count(),0);

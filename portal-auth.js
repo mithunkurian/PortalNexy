@@ -37,7 +37,9 @@ auth.onAuthStateChanged(user => {
     loginScreen.classList.add('hidden');
     portalApp.classList.remove('hidden');
     updateUserProfile(user);
+    if(location.hash==='#health')renderWorkspace();
   } else {
+    if(document.querySelector('#workspace .nh'))document.getElementById('workspace').replaceChildren();
     toggleSidebar(false);
     loginScreen.classList.remove('hidden');
     portalApp.classList.add('hidden');

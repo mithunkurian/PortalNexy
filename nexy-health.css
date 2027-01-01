@@ -46,3 +46,14 @@
  .nh-actions{gap:8px}
 }
 @media(max-width:640px){#workspace:has(.nh){padding:14px}}
+.nh button{background:#087965;color:white;border:0;border-radius:8px;padding:11px 16px;font:inherit}
+.nh button:disabled{opacity:.55}
+.nh #nh-dismiss{background:#edf5f4;color:#116f62}
+.nh #nh-review:not(:empty),.nh-history,.nh #nh-status{margin:18px 0}
+.nh-history{overflow:auto}
+.nh-history table{width:100%;margin-top:14px;border-collapse:collapse}
+.nh-history td,.nh-history th{padding:10px 6px;border-bottom:1px solid #e2e7ec;text-align:right;white-space:nowrap}
+.nh-history :is(td,th):first-child{text-align:left}
+.nh .nh-charts svg{width:100%}
+.nh .nh-charts p{margin:10px 0;color:#586b7d}
+.nh .nh-value{overflow-wrap:anywhere}
