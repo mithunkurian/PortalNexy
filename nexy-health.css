@@ -57,3 +57,19 @@
 .nh .nh-charts svg{width:100%}
 .nh .nh-charts p{margin:10px 0;color:#586b7d}
 .nh .nh-value{overflow-wrap:anywhere}
+.nh .nh-stats section{background:linear-gradient(125deg,white 45%,color-mix(in srgb,var(--accent) 7%,white));overflow:hidden}
+.nh .nh-label svg,.nh .nh-spark{color:var(--accent)}
+.nh .nh-stats b{color:#344d63;font-weight:600}
+.nh .nh-body{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nh .nh-key{margin:0;gap:14px}
+.nh .nh-macros{min-height:0;margin-top:22px}
+.nh .nh-ring{background:conic-gradient(var(--part) 0 var(--portion),var(--rest) var(--portion) 100%);max-width:215px;width:100%;margin:auto}
+.nh .nh-ring strong{font-size:clamp(18px,2.4cqw,30px)}
+.nh .nh-item strong{display:block;font-size:17px;margin-top:4px}
+.nh .nh-charts svg{display:block;margin-top:15px}
+.nh #nh-results .nh-stats{margin-top:14px}
+.nh .nh-spark{top:33%;width:26%;right:5%}
+@container(max-width:1000px){.nh .nh-spark{width:20%;top:20%;right:6%}}
+@container(max-width:900px){.nh .nh-body{grid-template-columns:1fr}.nh .nh-spark{width:27%;top:35%}}
+@container(max-width:510px){.nh .nh-spark{display:none}.nh .nh-value{font-size:21px}.nh .nh-label{gap:4px}.nh .nh-item strong{font-size:15px}.nh .nh-head .nh-actions{width:100%;justify-content:space-between}.nh select{padding:7px 5px}}
+.nh .nh-charts text{font-size:12px}@container(max-width:510px){.nh .nh-charts text{font-size:15px}}
