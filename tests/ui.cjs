@@ -27,7 +27,14 @@ async function main(){
   await page.goto('http://127.0.0.1:8766/',{waitUntil:'networkidle'});
   await page.locator('#portal-app').waitFor({state:'visible'});
   assert.equal(await page.locator('main h1').innerText(),'Development Journal.');
-  assert.equal(await page.locator('nav a').count(),9);
+  assert.equal(await page.locator('nav a').count(),10);
+  await page.locator('nav a[href="#health"]').click();
+  await page.locator('.nh h1').waitFor();
+  assert.equal(await page.locator('#nh-energy circle').count(),14);
+  await page.selectOption('.nh select','30');
+  assert.equal(await page.locator('#nh-energy circle').count(),60);
+  await page.locator('nav a[href="#development-journal"]').click();
+  await page.locator('.milestone').first().waitFor();
   assert.equal(await page.locator('#sidebar .brand-mark').count(),0);
   assert.match(await page.locator('#sidebar .brand').innerText(),/nexy/);
   assert.equal(await page.locator('#user-name').innerText(),'Founder');
