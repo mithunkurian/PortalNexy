@@ -37,6 +37,13 @@ window.AtlasLive = (() => {
         detail:row?.detail || 'Detailed stage evidence is not available yet.'};
     });
   }
+  function universeNote() {
+    const u=data?.screening_universe;
+    if (!u) return '';
+    if (!u.verified) return '<p class="atlas-glance-note">Screening universe unavailable — membership must be verified before new entries.</p>';
+    if (u.scope==='SPY_NASDAQ') return `<p class="atlas-glance-note">Screening: NASDAQ-listed SPY stocks · ${esc(u.members)} members · holdings as of ${esc(u.holdings_as_of)}</p>`;
+    return '<p class="atlas-glance-note">Screening: ranked NASDAQ common-stock subset.</p>';
+  }
   function view() { return `<section class="page-intro"><p class="eyebrow">ATLAS / PRIVATE PAPER MONITOR</p><h1>ATLAS Dashboard</h1><p>NASDAQ · USD · paper trading</p></section><div id="atlas-live-content"></div><dialog id="atlas-live-dialog" class="atlas-dialog" aria-labelledby="atlas-dialog-title"><header><div><p class="eyebrow">ATLAS / DETAILS</p><h2 id="atlas-dialog-title">Details</h2></div><button type="button" class="atlas-dialog-close" aria-label="Close details">×</button></header><div id="atlas-dialog-body"></div></dialog>`; }
   function freshness() {
     const relay = age(data?.published_at)>=-2&&age(data?.published_at)<=30;
@@ -237,7 +244,7 @@ window.AtlasLive = (() => {
     const connection=!fresh.relay?'Current status cannot be confirmed. Last recorded activity is shown.':!fresh.source?'Current financial values unknown. Fresh broker data is required.':data.execution_enabled?'Independent paper entries are enabled.':'Paper entries are paused.';
     const metric=(name,value,note)=>`<article class="panel atlas-metric"><span>${esc(name)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></article>`;
     const detailButton=(id,label,note)=>`<button type="button" class="atlas-detail-button" data-detail="${id}"><span>${esc(label)}</span><small>${esc(note)}</small><b aria-hidden="true">↗</b></button>`;
-    target.innerHTML=`${plainStatusCard()}${glanceCounts()}${scorePanel()}<p class="atlas-glance-note">NASDAQ · Paper only${data.limits?.capital_limit!=null?' · Configured capital '+esc(usd(data.limits.capital_limit)):''}</p><details class="atlas-more-details"><summary>View details</summary><div class="atlas-more-content"><section class="panel atlas-connection"><div><p class="eyebrow">CONNECTION & LAST RECORDED RUN</p><h2>${esc(headline)}</h2><p>${esc(connection)}</p><p class="atlas-time">Last broker update: ${esc(stamp(data.source_at))} · Stockholm time</p></div><span class="pill">Read-only</span></section>
+    target.innerHTML=`${plainStatusCard()}${glanceCounts()}${universeNote()}${scorePanel()}<p class="atlas-glance-note">NASDAQ · Paper only${data.limits?.capital_limit!=null?' · Configured capital '+esc(usd(data.limits.capital_limit)):''}</p><details class="atlas-more-details"><summary>View details</summary><div class="atlas-more-content"><section class="panel atlas-connection"><div><p class="eyebrow">CONNECTION & LAST RECORDED RUN</p><h2>${esc(headline)}</h2><p>${esc(connection)}</p><p class="atlas-time">Last broker update: ${esc(stamp(data.source_at))} · Stockholm time</p></div><span class="pill">Read-only</span></section>
       <div class="atlas-metrics">${metric('Allocated capital',usd(money.strategy_capital_usd),'Verified current allocation')}${metric('Owned daily P&L',usd(money.owned_day_pnl_usd),'Market day · New York')}${metric('Open exposure',usd(money.owned_exposure_usd),'ATLAS-owned positions')}${metric('Open risk',usd(money.owned_open_risk_usd),'Independent current policy')}</div>
       <section class="panel atlas-daily" aria-labelledby="atlas-daily-title"><div class="atlas-daily-heading"><div><p class="eyebrow">DAILY ACTIVITY</p><h2 id="atlas-daily-title">Today's progress</h2><p>${esc(data.daily?.summary||'Waiting for detailed stage evidence')}</p></div><span class="atlas-resolved">${resolved} of ${timeline.length} stages resolved</span></div>
       <p class="atlas-time">Attempt start: ${esc(stamp(data.daily?.scheduled_at))} Stockholm · ${esc(stamp(data.daily?.scheduled_at,'America/New_York'))} New York</p>
